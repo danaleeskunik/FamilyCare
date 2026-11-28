@@ -4,7 +4,7 @@ import PaymentOptions from '../components/PaymentOptions'
 import { Ltr, money } from '../components/ui'
 import { SERVICES } from '../data/services'
 import { PLAN_RATES, RATE_BANDS, pctOf, usePrices } from '../data/pricing'
-import { CONTACT, ROY } from '../lib/contact'
+import { CONTACT, DIRECT } from '../lib/contact'
 import { TODAY } from '../data/model'
 import { decideQuote, loadMessages, loadMonthExtras, loadPortal, loadPortalPreview, photoUrl, sendHint, sendMessage, sendRequest, type MonthExtras, type PortalClient, type PortalMessage, type PortalVisit } from '../lib/portal'
 import { useAuth } from '../store/AuthStore'
@@ -500,7 +500,7 @@ function Contacts({ c }: { c: PortalClient }) {
         <h2 id="h-phones">טלפונים חשובים</h2>
         <div className="pt-list">
           <div className="pt-contact"><div><b>{ALON.name}</b><span>זמינות 24/7, גם בחירום</span></div><a className="pt-btn ghost" href={tel(ALON.tel)}><Ltr>{ALON.display}</Ltr></a></div>
-          <div className="pt-contact"><div><b>רועי</b><span>משרד ותיאום</span></div><a className="pt-btn ghost" href={tel(ROY.tel)}><Ltr>{ROY.display}</Ltr></a></div>
+          <div className="pt-contact"><div><b>אלון</b><span>משרד ותיאום</span></div><a className="pt-btn ghost" href={tel(DIRECT.tel)}><Ltr>{DIRECT.display}</Ltr></a></div>
           <div className="pt-contact"><div><b>וואטסאפ</b><span>הודעה כתובה</span></div><a className="pt-btn ghost" href={`https://wa.me/${CONTACT.whatsapp}`} target="_blank" rel="noopener noreferrer">פתיחה</a></div>
           <div className="pt-contact"><div><b>מייל</b><span>{CONTACT.email}</span></div><a className="pt-btn ghost" href={`mailto:${CONTACT.email}`}>כתיבה</a></div>
           {c.companion?.phone && <div className="pt-contact"><div><b>{c.companion.name}</b><span>המלווה</span></div><CallBtn phone={c.companion.phone} name={c.companion.name} label="התקשרות" /></div>}

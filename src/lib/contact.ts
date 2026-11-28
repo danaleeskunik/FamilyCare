@@ -8,8 +8,8 @@ export const waHref = CONTACT.whatsapp ? `https://wa.me/${CONTACT.whatsapp}?text
 export const mailHref = CONTACT.email ? `mailto:${CONTACT.email}?subject=${subject}` : null
 export const telHref = CONTACT.phone ? `tel:${CONTACT.phone}` : null
 
-/** Direct mobile line shown under the contact buttons. */
-export const ROY = { name: 'רועי', display: '054-7479545', tel: 'tel:+972547479545' }
+/** Direct mobile line (Alon) shown under the contact buttons. */
+export const DIRECT = { name: 'אלון', display: '054-9995858', tel: 'tel:+972549995858' }
 
 /** Accessibility coordinator shown in the accessibility statement. Change here if someone else takes the role. */
 export const ACCESS = { name: 'אלון', role: 'מנהל החברה', phone: '054-9995858', tel: 'tel:+972549995858', email: 'office@myfamilycareclub.com' }
