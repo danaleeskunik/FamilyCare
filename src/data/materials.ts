@@ -38,12 +38,12 @@ export const MATERIALS: Material[] = [
   {
     id: 'families-brochure', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'families-brochure.pdf', share: 'families', thumb: 'families-brochure.jpg',
     title: 'ברושור לילדי הלקוחות (2 עמודים)',
-    text: 'מי אנחנו, מה אנחנו עושים בשביל ההורים, איך מתחילים, המסלולים ויצירת קשר. הלוגו, הטלפון והוואטסאפ לחיצים.',
+    text: 'ההורים נתנו לי כל החיים. עכשיו תורי. מה ההורים מקבלים, איך מתחילים, המסלולים ויצירת קשר. הלוגו, הטלפון והוואטסאפ לחיצים.',
   },
   {
     id: 'abroad-brochure', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'abroad-brochure.pdf', share: 'abroad', thumb: 'abroad-brochure.jpg',
     title: 'ברושור לילדים שגרים בחו"ל (2 עמודים)',
-    text: 'למי שההורים בארץ והם מחוץ לה: מענה בשעות הפעילות ובחירום 24/7, עדכון שקוף, טיפול מקצה לקצה והמסלולים. הלוגו, הטלפון והוואטסאפ לחיצים.',
+    text: 'אתם מעבר לים. ההורים בידיים טובות: מלווה אישית קבועה, מענה בשעות הפעילות ובחירום 24/7, טיפול מקצה לקצה והמסלולים. הלוגו, הטלפון והוואטסאפ לחיצים.',
   },
   {
     id: 'hr-brochure', group: 'לארגונים', kind: 'PDF', file: 'hr-brochure.pdf', share: 'hr', thumb: 'hr-brochure.jpg',
@@ -53,7 +53,7 @@ export const MATERIALS: Material[] = [
   {
     id: 'seniors-brochure', group: 'ללקוחות עצמם', kind: 'PDF', file: 'seniors-brochure.pdf', share: 'seniors', thumb: 'seniors-brochure.jpg',
     title: 'ברושור לבני הגיל השלישי (2 עמודים)',
-    text: 'פונה ישירות אל ההורים: אתם מחליטים, מלווה קבועה, טלפון אחד לכל דבר, השירותים והמסלולים. הלוגו, הטלפונים והוואטסאפ לחיצים.',
+    text: 'פונה ישירות אל ההורים: התוכנית שלי, עם המלווה שלי. מה עושים עם המלווה, איך מתחילים והמסלולים. הלוגו, הטלפון והוואטסאפ לחיצים.',
   },
   {
     id: 'families-brochure-en', group: 'באנגלית', kind: 'PDF', file: 'families-brochure-en.pdf', share: 'families-en', thumb: 'families-brochure-en.jpg',
@@ -75,7 +75,7 @@ export const MATERIALS: Material[] = [
   { id: 'social-story-teaser-3', area: 'social', group: 'סטוריז', kind: 'JPG', file: 'social/story-teaser-3.jpg', thumb: 'social/story-teaser-3.jpg', title: 'סטורי: "מי מנהל את הבית של ההורים שלך?"', text: 'פתיחת קמפיין, רקע כהה · עם הטלפון של אלון וכתובת האתר.' },
   { id: 'social-story-mom-called', area: 'social', group: 'סטוריז', kind: 'JPG', file: 'social/story-mom-called.jpg', thumb: 'social/story-mom-called.jpg', title: 'סטורי: "אמא התקשרה שוב. המזגן לא עובד."', text: 'סיפור קצר על תקלה בבית · עם הטלפון של אלון וכתובת האתר.' },
   { id: 'social-story-who-manages', area: 'social', group: 'סטוריז', kind: 'JPG', file: 'social/story-who-manages.jpg', thumb: 'social/story-who-manages.jpg', title: 'סטורי: "מי דואג להורים כשאת בפגישה?"', text: 'עם תמונה · עם הטלפון של אלון וכתובת האתר.' },
-  { id: 'social-story-official', area: 'social', group: 'סטוריז', kind: 'JPG', file: 'social/story-official.jpg', thumb: 'social/story-official.jpg', title: 'סטורי: "היום זה רשמי. נעים להכיר"', text: 'השקה, עם תמונה · עם הטלפון של אלון וכתובת האתר.' },
+  { id: 'social-story-official', area: 'social', group: 'סטוריז', kind: 'JPG', file: 'social/story-official.jpg', thumb: 'social/story-official.jpg', title: 'סטורי: "ההורים נתנו כל החיים. עכשיו התוכנית שלהם."', text: 'השקה, שורת הקמפיין · עם הטלפון של אלון וכתובת האתר.' },
   { id: 'social-post-extra-child', area: 'social', group: 'פוסטים', kind: 'JPG', file: 'social/post-extra-child.jpg', thumb: 'social/post-extra-child.jpg', title: 'פוסט: "הילד הנוסף שאין לך זמן להיות עבורם"', text: 'פוסט פתיחה, 1080×1350 · עם הטלפון של אלון וכתובת האתר.' },
   { id: 'social-post-second-job', area: 'social', group: 'פוסטים', kind: 'JPG', file: 'social/post-second-job.jpg', thumb: 'social/post-second-job.jpg', title: 'פוסט: "הבית של ההורים הפך לעבודה השנייה שלך?"', text: 'קרוסלה: שקופית פתיחה · עם הטלפון של אלון וכתובת האתר.' },
   { id: 'social-post-all-this', area: 'social', group: 'פוסטים', kind: 'JPG', file: 'social/post-all-this.jpg', thumb: 'social/post-all-this.jpg', title: 'פוסט: "את כל זה אנחנו לוקחים על עצמנו"', text: 'קרוסלה: ששת התחומים · עם הטלפון של אלון וכתובת האתר.' },
