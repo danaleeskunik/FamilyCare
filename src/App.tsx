@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { captureSource } from './lib/source'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './store/AuthStore'
 import { homeFor } from './lib/sections'
@@ -34,6 +35,8 @@ import Receipts from './pages/admin/Receipts'
 import ClientPreview from './pages/ClientPreview'
 import CompanionPreview from './pages/CompanionPreview'
 import AnalyticsConsent from './components/AnalyticsConsent'
+
+captureSource() // remember the link the visitor arrived with, before any navigation
 
 /** The admin shell is for admins and office staff; each page then checks its own section. */
 function RequireAnyStaff({ children }: { children: React.ReactNode }) {

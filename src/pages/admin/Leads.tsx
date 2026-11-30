@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
+import { channelOf } from '../../lib/source'
 
 type Status = 'new' | 'talked' | 'meeting' | 'joined' | 'not_relevant'
-type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string }
+type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null }
 
 const STATUSES: { value: Status; label: string }[] = [
   { value: 'new', label: 'חדש' },
@@ -13,8 +14,8 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
 
-type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string }
-const fromRow = (r: Row): Lead => ({ id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: r.notes, createdAt: r.created_at, updatedAt: r.updated_at })
+type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null }
+const fromRow = (r: Row): Lead => ({ id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: r.notes, createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null, heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null })
 
 /** Israeli mobile/landline → international digits for wa.me; null if there is no usable number. */
 function waNumber(phone: string | null): string | null {
@@ -71,7 +72,7 @@ function LeadCard({ lead, onStatus, onNotes, onDelete }: {
           <strong>{lead.name}</strong>
           {lead.phone && <Ltr>{lead.phone}</Ltr>}
           {lead.email && <Ltr>{lead.email}</Ltr>}
-          {lead.source === 'landing' && <span className="card-meta">מהאתר</span>}
+          {lead.source === 'landing' && <span className="card-meta">מהאתר · {channelOf(lead)}{lead.utmCampaign ? ` (${lead.utmCampaign})` : ''}{lead.utmSource && lead.heardFrom ? ` · סיפרו: ${lead.heardFrom}` : ''}</span>}
         </div>
         <div className="lead-actions">
           <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => onStatus(lead.id, e.target.value as Status)}>
@@ -109,7 +110,7 @@ export default function Leads() {
   useEffect(() => {
     let alive = true
     void (async () => {
-      const { data, error: e } = await supabase.from('leads').select('id, name, phone, email, source, status, notes, created_at, updated_at').order('created_at', { ascending: false })
+      const { data, error: e } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
       if (!alive) return
       if (e) { if (isMissingTable(e)) setSetupNeeded(true); else setError('לא הצלחנו לטעון את הלידים. אפשר לרענן ולנסות שוב.') }
       else setLeads((data as Row[]).map(fromRow))
@@ -122,7 +123,7 @@ export default function Leads() {
     ev.preventDefault()
     if (!name.trim()) return
     setAdding(true); setError(null)
-    const { data, error: e } = await supabase.from('leads').insert({ name: name.trim(), phone: phone.trim() || null }).select('id, name, phone, email, source, status, notes, created_at, updated_at').single()
+    const { data, error: e } = await supabase.from('leads').insert({ name: name.trim(), phone: phone.trim() || null }).select('*').single()
     setAdding(false)
     if (e || !data) { setError('לא הצלחנו להוסיף את הליד. אפשר לנסות שוב.'); return }
     setLeads((cur) => [fromRow(data as Row), ...cur]); setName(''); setPhone('')
@@ -154,6 +155,21 @@ export default function Leads() {
     return c
   }, [leads])
 
+  // Which channels bring inquiries: how many in the last 30 days and in total, and how many of them joined.
+  const channels = useMemo(() => {
+    const since = Date.now() - 30 * 24 * 3600 * 1000
+    const m = new Map<string, { month: number; total: number; joined: number }>()
+    for (const l of leads) {
+      const key = channelOf(l)
+      const c = m.get(key) ?? { month: 0, total: 0, joined: 0 }
+      c.total += 1
+      if (new Date(l.createdAt).getTime() >= since) c.month += 1
+      if (l.status === 'joined') c.joined += 1
+      m.set(key, c)
+    }
+    return [...m.entries()].sort((a, b) => b[1].month - a[1].month || b[1].total - a[1].total)
+  }, [leads])
+
   const shown = leads.filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes}`.toLowerCase().includes(q.trim().toLowerCase())))
 
   if (setupNeeded) {
@@ -178,6 +194,20 @@ export default function Leads() {
       </Card>
 
       {error && <Callout tone="warning" title="משהו לא הצליח">{error}</Callout>}
+
+      {channels.length > 0 && (
+        <Card flush>
+          <CardHead title="מאיפה מגיעות הפניות" />
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>ערוץ</th><th>30 הימים האחרונים</th><th>סה"כ</th><th>הצטרפו</th></tr></thead>
+              <tbody>
+                {channels.map(([name, c]) => <tr key={name}><td className="name">{name}</td><td className="num">{c.month}</td><td className="num">{c.total}</td><td className="num">{c.joined}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       <div className="lead-bar">
         <input className="search" placeholder="חיפוש לפי שם, טלפון או הערות" aria-label="חיפוש לידים" value={q} onChange={(e) => setQ(e.target.value)} />
