@@ -499,7 +499,7 @@ function Contacts({ c }: { c: PortalClient }) {
       <section className="pt-card" aria-labelledby="h-phones">
         <h2 id="h-phones">טלפונים חשובים</h2>
         <div className="pt-list">
-          <div className="pt-contact"><div><b>{ALON.name}</b><span>זמינות 24/7, גם בחירום</span></div><a className="pt-btn ghost" href={tel(ALON.tel)}><Ltr>{ALON.display}</Ltr></a></div>
+          <div className="pt-contact"><div><b>{ALON.name}</b><span>זמינים לשיחה 24/7</span></div><a className="pt-btn ghost" href={tel(ALON.tel)}><Ltr>{ALON.display}</Ltr></a></div>
           <div className="pt-contact"><div><b>אלון</b><span>משרד ותיאום</span></div><a className="pt-btn ghost" href={tel(DIRECT.tel)}><Ltr>{DIRECT.display}</Ltr></a></div>
           <div className="pt-contact"><div><b>וואטסאפ</b><span>הודעה כתובה</span></div><a className="pt-btn ghost" href={`https://wa.me/${CONTACT.whatsapp}`} target="_blank" rel="noopener noreferrer">פתיחה</a></div>
           <div className="pt-contact"><div><b>מייל</b><span>{CONTACT.email}</span></div><a className="pt-btn ghost" href={`mailto:${CONTACT.email}`}>כתיבה</a></div>

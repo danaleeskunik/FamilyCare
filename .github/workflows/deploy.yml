@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
       # SPA fallback: Pages serves 404.html for unknown paths, so deep links still load the app.
       - run: cp dist/index.html dist/404.html
+      # Real files for the public routes too, so /policy/ and /accessibility/ answer 200 (ad platforms and search engines reject a 404 even when the page renders).
+      - run: for r in policy accessibility login; do mkdir -p "dist/$r" && cp dist/index.html "dist/$r/index.html"; done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
