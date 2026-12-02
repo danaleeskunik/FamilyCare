@@ -307,11 +307,11 @@ export default function Landing() {
           <LeadForm />
           <p className="lp-or">או פנו אלינו ישירות</p>
           <div className="lp-cta center">
-            <ContactBtn href={waHref} icon="chat">WhatsApp</ContactBtn>
-            <ContactBtn href={mailHref} icon="mail" variant="ghost">{CONTACT.email || 'שלחו לנו מייל'}</ContactBtn>
-            {telHref && <ContactBtn href={telHref} icon="call" variant="ghost"><span dir="ltr">{CONTACT.phone}</span></ContactBtn>}
+            <ContactBtn href={waHref} icon="chat" where="contact">WhatsApp</ContactBtn>
+            <ContactBtn href={mailHref} icon="mail" variant="ghost" where="contact">{CONTACT.email || 'שלחו לנו מייל'}</ContactBtn>
+            {telHref && <ContactBtn href={telHref} icon="call" variant="ghost" where="contact"><span dir="ltr">{CONTACT.phone}</span></ContactBtn>}
           </div>
-          <p className="lp-direct">או התקשרו ישירות ל{ACCESS.name}: <a href={ACCESS.tel} dir="ltr">{ACCESS.phone}</a></p>
+          <p className="lp-direct">או התקשרו ישירות ל{ACCESS.name}: <a href={ACCESS.tel} dir="ltr" data-track="contact">{ACCESS.phone}</a></p>
           <p className="lp-member">כבר חברים במועדון? <Link to="/login">כניסה לאזור האישי</Link></p>
         </div>
       </section>

@@ -37,7 +37,7 @@ export function setChoice(v: 'yes' | 'no') {
 export function trackPage(path: string) {
   if (getChoice() !== 'yes' || !isPublicPath(path)) return
   load()
-  window.gtag!('event', 'page_view', { page_path: path, page_location: location.origin + path, page_title: document.title })
+  window.gtag!('event', 'page_view', { page_path: path, page_location: location.origin + path + location.search, page_title: document.title })
 }
 
 /** Contact-button clicks are the leads we measure. */
@@ -48,7 +48,8 @@ export function trackContactClick(e: MouseEvent) {
   const name = /^https:\/\/wa\.me\//.test(h) ? 'whatsapp_click' : h.startsWith('tel:') ? 'phone_click' : h.startsWith('mailto:') ? 'email_click' : null
   if (!name) return
   load()
-  window.gtag!('event', name, { page_path: location.pathname })
+  const where = (e.target as Element | null)?.closest?.('[data-track]')?.getAttribute('data-track') ?? 'other'
+  window.gtag!('event', name, { page_path: location.pathname, link_location: where })
 }
 
 /** A submitted contact form is the lead we care most about. */

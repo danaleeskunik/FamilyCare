@@ -64,8 +64,8 @@ export function useReveal() {
 const extLink = (href: string) => (/^https?:/.test(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {})
 
 /** One contact button. Without a configured value it renders as a visible-but-inactive "coming soon" button. */
-export function ContactBtn({ href, icon, variant = 'primary', children }: { href: string | null; icon: IconName; variant?: 'primary' | 'ghost'; children: ReactNode }) {
-  if (href) return <a className={`lp-btn ${variant}`} href={href} {...extLink(href)}><Ico name={icon} size={20} /> {children}</a>
+export function ContactBtn({ href, icon, variant = 'primary', where, children }: { href: string | null; icon: IconName; variant?: 'primary' | 'ghost'; where?: string; children: ReactNode }) {
+  if (href) return <a className={`lp-btn ${variant}`} href={href} data-track={where} {...extLink(href)}><Ico name={icon} size={20} /> {children}</a>
   return <span className={`lp-btn ${variant} pending`} role="link" aria-disabled="true" title="פרטי הקשר יתווספו בקרוב"><Ico name={icon} size={20} /> {children}</span>
 }
 
@@ -125,9 +125,9 @@ export function LpFooter({ onPolicy }: { onPolicy?: boolean }) {
           </nav>
         </div>
         <div className="lp-foot-contact">
-          <ContactBtn href={waHref} icon="chat" variant="ghost">WhatsApp</ContactBtn>
-          <ContactBtn href={mailHref} icon="mail" variant="ghost">{CONTACT.email || 'מייל'}</ContactBtn>
-          {telHref && <ContactBtn href={telHref} icon="call" variant="ghost"><span dir="ltr">{CONTACT.phone}</span></ContactBtn>}
+          <ContactBtn href={waHref} icon="chat" variant="ghost" where="footer">WhatsApp</ContactBtn>
+          <ContactBtn href={mailHref} icon="mail" variant="ghost" where="footer">{CONTACT.email || 'מייל'}</ContactBtn>
+          {telHref && <ContactBtn href={telHref} icon="call" variant="ghost" where="footer"><span dir="ltr">{CONTACT.phone}</span></ContactBtn>}
         </div>
         <small>© {new Date().getFullYear()} טיפוח המשפחה שלי בע"מ (My Family Care Services Ltd), ח.פ. 516868817. כל הזכויות שמורות.</small>
       </div>
@@ -139,5 +139,5 @@ export function LpFooter({ onPolicy }: { onPolicy?: boolean }) {
 export function FloatingContact({ toSection }: { toSection?: boolean }) {
   const href = waHref ?? (toSection ? '#contact' : mailHref)
   if (!href) return null
-  return <a className="lp-fab" href={href} {...extLink(href)} aria-label="יצירת קשר"><Ico name="chat" size={22} /> <span>צרו קשר</span></a>
+  return <a className="lp-fab" href={href} data-track="floating" {...extLink(href)} aria-label="יצירת קשר"><Ico name="chat" size={22} /> <span>צרו קשר</span></a>
 }

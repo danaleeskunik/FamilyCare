@@ -4,7 +4,7 @@
   --lp-radius: 20px;
   --lp-section-y: clamp(56px, 9vw, 104px);
   --lp-gap: clamp(16px, 2.4vw, 28px);
-  --lp-body: 17px;
+  --lp-body: 18px;
   background: var(--canvas);
   color: var(--ink-1);
   font-size: var(--lp-body);
@@ -44,7 +44,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-hero-logo { display: block; width: clamp(200px, 30vw, 300px); height: auto; margin: 0 auto 28px; }
 .lp-eyebrow { display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 999px; background: rgba(43, 196, 188, .16); border: 1px solid rgba(43, 196, 188, .4); color: var(--on-brand-3); font: 500 14.5px/1 var(--font-ui); }
 .lp-hero h1 { margin-top: 20px; font: 500 clamp(34px, 5.6vw, 58px)/1.15 var(--font-ui); letter-spacing: -.01em; }
-.lp-sub { margin-top: 20px; max-width: 34em; color: var(--on-brand-3); font-size: clamp(17px, 2vw, 19.5px); line-height: 1.75; }
+.lp-sub { margin-top: 20px; max-width: 34em; color: var(--on-brand-3); font-size: clamp(18px, 2vw, 19.5px); line-height: 1.75; }
 .lp-sub strong { color: #fff; font-weight: 500; }
 .lp-areas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 40em; margin-top: 26px; }
 .lp-areas li { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .22); color: #fff; font: 400 15px/1 var(--font-ui); }
@@ -98,7 +98,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-section.dark { background: linear-gradient(170deg, var(--brand-deep), var(--brand-header)); color: #fff; }
 .lp-head { max-width: 760px; margin: 0 auto clamp(32px, 5vw, 56px); text-align: center; }
 .lp-head h2 { font: 500 clamp(28px, 4.2vw, 40px)/1.2 var(--font-ui); letter-spacing: -.01em; }
-.lp-head p { margin-top: 14px; color: var(--ink-2); font-size: clamp(17px, 1.8vw, 19px); }
+.lp-head p { margin-top: 14px; color: var(--ink-2); font-size: clamp(18px, 1.8vw, 19px); }
 .lp-section.dark .lp-head p { color: var(--on-brand-3); }
 .lp-grid { display: grid; gap: var(--lp-gap); }
 .lp-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -121,7 +121,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-value p { color: var(--on-brand-3); }
 
 .lp-family { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--lp-gap); max-width: 900px; margin-inline: auto; }
-.lp-family li { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; border-radius: 16px; background: var(--card); border: 1px solid var(--border-card); font-size: 17px; line-height: 1.6; }
+.lp-family li { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; border-radius: 16px; background: var(--card); border: 1px solid var(--border-card); font-size: 18px; line-height: 1.6; }
 .lp-tick { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--green-100); color: var(--green-700); }
 
 .lp-grid.plans { align-items: stretch; }
@@ -154,7 +154,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-contact { padding-block: var(--lp-section-y); color: #fff; text-align: center; background: radial-gradient(700px 360px at 50% 0%, rgba(43, 196, 188, .25), transparent 65%), linear-gradient(170deg, var(--brand-header), var(--brand-deep)); }
 .lp-contact-in { max-width: 680px; }
 .lp-contact h2 { font: 500 clamp(30px, 4.6vw, 44px)/1.2 var(--font-ui); }
-.lp-contact p { margin-top: 14px; color: var(--on-brand-3); font-size: clamp(17px, 2vw, 19.5px); }
+.lp-contact p { margin-top: 14px; color: var(--on-brand-3); font-size: clamp(18px, 2vw, 19.5px); }
 .lp-member { margin-top: 26px !important; font-size: 16px !important; }
 .lp-member a { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 
