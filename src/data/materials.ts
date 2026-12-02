@@ -43,7 +43,7 @@ export const MATERIALS: Material[] = [
   {
     id: 'abroad-brochure', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'abroad-brochure.pdf', share: 'abroad', thumb: 'abroad-brochure.jpg',
     title: 'ברושור לילדים שגרים בחו"ל (2 עמודים)',
-    text: 'אתם מעבר לים. ההורים בידיים טובות: מלווה אישית קבועה, מענה בשעות הפעילות ובחירום 24/7, טיפול מקצה לקצה והמסלולים. הלוגו, הטלפון והוואטסאפ לחיצים.',
+    text: 'אתם מעבר לים. ההורים בידיים טובות: מלווה אישית קבועה, מענה בשעות הפעילות, וזמינים לשיחה 24/7, טיפול מקצה לקצה והמסלולים. הלוגו, הטלפון והוואטסאפ לחיצים.',
   },
   {
     id: 'hr-brochure', group: 'לארגונים', kind: 'PDF', file: 'hr-brochure.pdf', share: 'hr', thumb: 'hr-brochure.jpg',

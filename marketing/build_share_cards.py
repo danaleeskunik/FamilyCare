@@ -18,14 +18,14 @@ b64 = lambda p: base64.b64encode(pathlib.Path(p).read_bytes()).decode()
 # Customer-facing copy for the brochures; everything else gets its headline from the material's title.
 DEFAULT_SUB = "מלווה אישית קבועה, בעלי מקצוע נבחרים וטיפול מלא מההזמנה ועד הסיום."
 COPY = {
- "families-brochure": dict(slug="families", title="הורים בטוחים יותר, משפחה רגועה יותר",
-      sub="מלווה אישית קבועה, הכול במקום אחד, והנטל יורד מהכתפיים.", desc="מי אנחנו, מה אנחנו עושים בשביל ההורים, איך מתחילים והמסלולים."),
- "abroad-brochure": dict(slug="abroad", title="אתם רחוקים.\nההורים בידיים טובות.",
-      sub="מלווה קבועה לפי תכנית שבועית, מענה בשעות הפעילות ובחירום 24/7, ואתם יודעים תמיד מה שלום ההורים.", desc="הילדים בחו\"ל, ההורים בישראל: מלווה אישית קבועה, מענה לכל בקשה, ואתם יודעים תמיד מה שלומם."),
+ "families-brochure": dict(slug="families", title="ההורים נתנו לי\nכל החיים. עכשיו תורי.",
+      sub="בקלות אפשר לשפר להורים את החיים. מלווה אישית קבועה, בתוכנית שלהם.", desc="מגיע להורים הכי טוב: מלווה אישית קבועה, ותוכנית שההורים קובעים איתה. איך מתחילים והמסלולים."),
+ "abroad-brochure": dict(slug="abroad", title="אתם מעבר לים.\nההורים בידיים טובות.",
+      sub="מלווה אישית קבועה עם ההורים, בתוכנית שלהם.", desc="אתם מעבר לים, וההורים בידיים טובות: מלווה אישית קבועה עם ההורים, בתוכנית שלהם."),
  "hr-brochure": dict(slug="hr", title="מתכננים רילוקיישן לעובדים שלכם?\nאנחנו נדאג להורים בישראל",
-      sub="מלווה אישית קבועה להורי העובד, מענה בשעות הפעילות ובחירום 24/7, ועדכון שקוף.", desc="Family Care דואגת להורים של עובדים שעוברים לחו\"ל: מלווה אישית קבועה, טיפול מלא בבית ובבירוקרטיה, ועדכון שקוף לעובד."),
- "seniors-brochure": dict(slug="seniors", title="אתם מחליטים, אנחנו דואגים לשאר",
-      sub="מלווה אישית קבועה וטלפון אחד לכל דבר.", desc="מלווה אישית קבועה וטלפון אחד לכל דבר, באישור שלכם ובקצב שלכם."),
+      sub="מלווה אישית קבועה להורי העובד, מענה בשעות הפעילות, וזמינים לשיחה 24/7, ועדכון שקוף.", desc="Family Care דואגת להורים של עובדים שעוברים לחו\"ל: מלווה אישית קבועה, טיפול מלא בבית ובבירוקרטיה, ועדכון שקוף לעובד."),
+ "seniors-brochure": dict(slug="seniors", title="התוכנית שלי,\nעם המלווה שלי.",
+      sub="רוצה עצמאות ואיכות חיים. יש לי עוד המון מה לעשות. ביחד.", desc="התוכנית שלי, עם המלווה שלי: מלווה אישית קבועה לאיכות חיים וביטחון אישי."),
  "companions-brochure": dict(slug="companions", title="מלווים אישיים לגיל השלישי",
       sub="סטודנטים/יות ועובדים/ות סוציאליים/ות: שעות גמישות ושכר הוגן.", desc="הצטרפו כמלווים/ות אישיים/ות לבני הגיל השלישי ברמת השרון, הרצליה, צפון ת\"א ורעננה."),
  "companions-social-pdf": dict(title="מחפשים עבודה עם משמעות לצד הלימודים?", sub="מלווים אישיים לגיל השלישי: שעות גמישות, לקוחות קבועים ושכר הוגן.", desc="מלווים אישיים לגיל השלישי ברמת השרון, הרצליה, צפון ת\"א ורעננה."),
@@ -35,6 +35,7 @@ COPY["families-brochure-en"] = dict(slug="families-en", en=True, title="Your par
       sub="A permanent personal companion, everything in one place, and the burden off your shoulders.", desc="Family Care is a private concierge club for older adults and their families.")
 COPY["seniors-brochure-en"] = dict(slug="seniors-en", en=True, title="More time for what you love. We'll take care of the rest.",
       sub="A permanent personal companion and one phone number for everything.", desc="Family Care is a personal service club for older adults. You decide, we take care of it.")
+COPY["social-story-official"] = dict(title="ההורים נתנו כל החיים.\nעכשיו התוכנית שלהם.", sub="מלווה אישית קבועה להורים, בתוכנית שלהם.", desc="מלווה אישית קבועה להורים, בתוכנית שלהם. שיחת היכרות עם אלון.")
 SKIP = {"new-client-questionnaire", "site-link"}  # internal document, not for sharing
 
 def headline(m):
@@ -146,7 +147,7 @@ def share_page(c, v):
 </html>
 '''
 
-V = "9"
+V = "13"
 import json
 MATS = json.loads((ROOT / "materials.json").read_text(encoding="utf-8"))
 tmp = ROOT / "_share"; tmp.mkdir(exist_ok=True)
