@@ -38,11 +38,11 @@ const FAMILY: { icon: IconName; text: string }[] = [
   { icon: 'chat', text: 'חשבונית חודשית אחת, במקום תשלום לכל ספק בנפרד' },
 ]
 
-const PLAN_META: Record<string, { perk: string; featured: boolean; calendar: string }> = {
-  intro: { perk: '', featured: false, calendar: '' },
-  basic: { perk: '', featured: false, calendar: '' },
-  platinum: { perk: '', featured: true, calendar: 'ניהול יומן משפחה חלקי (בפגישות)' },
-  top_platinum: { perk: 'צ׳ופרים לסופ"ש: זר פרחים', featured: false, calendar: 'ניהול יומן משפחה ברמה יומית' },
+const PLAN_META: Record<string, { perk: string; calendar: string }> = {
+  intro: { perk: '', calendar: '' },
+  basic: { perk: '', calendar: '' },
+  platinum: { perk: '', calendar: 'ניהול יומן משפחה חלקי (בפגישות)' },
+  top_platinum: { perk: 'צ׳ופרים לסופ"ש: זר פרחים', calendar: 'ניהול יומן משפחה ברמה יומית' },
 }
 const PLAN_SHARED = ['מלווה אישית קבועה', 'תיק אישי עם כל הדגשים והצרכים', 'סיכום כתוב אחרי כל שירות', 'מוקד שירות אחד לכל בקשה']
 
@@ -277,7 +277,7 @@ export default function Landing() {
         </div>
         <div id="plans-grid" className="lp-grid plans" style={plansOpen ? undefined : { display: 'none' }}>
           {PLAN_RATES.map((r, i) => { const p = { ...PLAN_META[r.id], name: r.name, price: r.fee.toLocaleString('en-US'), extra: r.rate, meetings: r.meetings, hours: r.hours }; return (
-            <article key={p.name} className={`lp-plan reveal ${p.featured ? 'featured' : ''}`} style={delay(i * 80)}>
+            <article key={p.name} className="lp-plan reveal" style={delay(i * 80)}>
               <h3>{p.name}</h3>
               <div className="lp-price"><span className="amt">{p.price}</span><span className="cur">₪</span><span className="per">לחודש</span></div>
               <ul>
@@ -289,7 +289,7 @@ export default function Landing() {
                 {PLAN_SHARED.map((f) => (<li key={f}><Ico name="check" size={18} /> {f}</li>))}
               </ul>
               <p className="lp-plan-extra">שעה נוספת: <span dir="ltr">{p.extra} ₪</span></p>
-              <a className={`lp-btn sm lp-plan-cta ${p.featured ? 'primary' : 'solid'}`} href="#contact">להצטרפות ופרטים</a>
+              <a className="lp-btn sm lp-plan-cta solid" href="#contact">להצטרפות ופרטים</a>
             </article>
           )})}
         </div>
