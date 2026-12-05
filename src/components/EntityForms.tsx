@@ -613,7 +613,7 @@ export default function FormHost() {
         ? <EditLoader key={`c-${id}`} title="עריכת פרטי לקוח/ה" load={() => fetchClientForEdit(id)}>
             {(d) => <ClientForm editId={id} initial={d.client as ClientRow} ordererName={(d.orderer?.full_name as string) ?? ''} ordererPhone={(d.orderer?.phone as string) ?? ''} />}
           </EditLoader>
-        : <ClientForm key="client" editId={null} />
+        : <ClientForm key="client" editId={null} ordererName={preset.orderer} ordererPhone={preset.ordererPhone} />
     case 'vendor':
       return id
         ? <EditLoader key={`v-${id}`} title="עריכת ספק" load={() => fetchVendorForEdit(id)}>{(d) => <VendorForm editId={id} initial={d as never} />}</EditLoader>

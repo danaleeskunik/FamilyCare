@@ -66,7 +66,7 @@ export type InvoiceRow = {
   id: string; orderer: string; fee: number; hours: number; vendors: number; total: number; status: [Tone, string]
 }
 
-export const PLAN_TONE: Record<string, Tone> = { basic: 'neutral', platinum: 'green', top_platinum: 'blue' }
+export const PLAN_TONE: Record<string, Tone> = { intro: 'neutral', basic: 'neutral', platinum: 'green', top_platinum: 'blue' }
 export const JOB_TITLES = [
   { value: 'personal_companion', label: 'מלווה אישית' },
   { value: 'social_worker', label: 'עובדת סוציאלית' },

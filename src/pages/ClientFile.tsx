@@ -140,7 +140,7 @@ function History({ d }: { d: ClientDetail }) {
   )
 }
 
-const PLATINUM_BENEFITS = ['מפגשי בוקר — קפה ומאפה', 'ביקור שישי חודשי — חלה, עיתון, פרחים', 'רכב יוקרה או מונית VIP לבילויים', 'ליווי נציג בכל ביקור טכנאי', 'תיאום מראש — 3 ימים', 'אחזקת הבית — עד יום אחד']
+const PLATINUM_BENEFITS = ['מפגשי בוקר — קפה ומאפה', 'רכב יוקרה או מונית VIP לבילויים', 'ליווי נציג בכל ביקור טכנאי', 'תיאום מראש — 3 ימים', 'אחזקת הבית — עד יום אחד']
 
 function QuotesAdmin({ clientId }: { clientId: string }) {
   const { notify } = useStore()

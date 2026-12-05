@@ -8,7 +8,7 @@ import { ContactBtn, FloatingContact, Ico, LpFooter, LpNav, delay, logo, type Ic
 
 
 const ABOUT: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'shield', title: 'איכות חיים וביטחון אישי', text: 'לשקט הנפשי של המשפחה, עבור יקירינו.' },
+  { icon: 'shield', title: 'איכות חיים וביטחון אישי', text: 'ההורים נהנים מהחיים, ומספרים לכם כמה כיף להם.' },
   { icon: 'heart', title: 'חברת בוטיק מוכוונת שירות', text: 'אדיבים, מסורים ומקצועיים ביותר.' },
   { icon: 'users', title: 'מתאימים את עצמנו אליכם', text: 'כדי שהמשפחה תיהנה מאיכות חיים ובטחון אישי.' },
   { icon: 'check', title: 'מבצעים ברקע את התהליכים', text: 'מההזמנה ועד סיום הביצוע.' },
@@ -38,21 +38,30 @@ const FAMILY: { icon: IconName; text: string }[] = [
   { icon: 'chat', text: 'חשבונית חודשית אחת, במקום תשלום לכל ספק בנפרד' },
 ]
 
-const PLAN_META: Record<string, { premium: boolean; featured: boolean; calendar: string }> = {
-  basic: { premium: false, featured: false, calendar: '' },
-  platinum: { premium: true, featured: true, calendar: 'ניהול יומן משפחה חלקי (בפגישות)' },
-  top_platinum: { premium: true, featured: false, calendar: 'ניהול יומן משפחה ברמה יומית' },
+const PLAN_META: Record<string, { perk: string; featured: boolean; calendar: string }> = {
+  intro: { perk: '', featured: false, calendar: '' },
+  basic: { perk: '', featured: false, calendar: '' },
+  platinum: { perk: '', featured: true, calendar: 'ניהול יומן משפחה חלקי (בפגישות)' },
+  top_platinum: { perk: 'צ׳ופרים לסופ"ש: זר פרחים', featured: false, calendar: 'ניהול יומן משפחה ברמה יומית' },
 }
 const PLAN_SHARED = ['מלווה אישית קבועה', 'תיק אישי עם כל הדגשים והצרכים', 'סיכום כתוב אחרי כל שירות', 'מוקד שירות אחד לכל בקשה']
 
-const REGIONS = ['רמת השרון', 'הרצליה', 'צפון תל אביב', 'רעננה והסביבה']
+const AREA = 'גוש דן והשרון'
+
+/** The four things parents look for, shown at the top of the page. */
+const HERO_VALUES: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'home', title: 'עצמאות', text: 'בבית שלהם, בקצב שלהם' },
+  { icon: 'chat', title: 'מישהו לשוחח איתו', text: 'בכל מפגש, ביחד' },
+  { icon: 'heart', title: 'איכות חיים', text: 'קפה, סידורים, תרבות' },
+  { icon: 'shield', title: 'ביטחון אישי', text: '24/7, בעלי מקצוע' },
+]
 
 const FAQ = [
   { q: 'איך מתחילים?', a: 'קובעים פגישת היכרות קצרה. נציג מטעמנו מגיע, פותח תיק אישי ומתאים מלווה. ומשם ממשיכים בקצב שנוח לכם.' },
   { q: 'מי עובד מול בעלי המקצוע?', a: 'נציג מטעמנו. אנחנו מזמינים, מתאמים, מלווים את העבודה, בודקים את התוצאה ומשלמים לבעל המקצוע. אתם לא צריכים להתמודד מול קבלנים.' },
   { q: 'איך אפשר לסמוך על בעלי המקצוע?', a: 'אנחנו עובדים עם רשת בעלי מקצוע מאושרים. רישיון וביטוח נבדקים, ובעל מקצוע שהרישיון או הביטוח שלו פגו מוקפא אוטומטית ולא משובץ לעבודה.' },
   { q: 'איך המשפחה מתעדכנת?', a: 'אחרי כל שירות מתקבל סיכום כתוב, ובסופו אנחנו מבקשים משוב. כך אפשר לדעת מה נעשה גם כשלא נמצאים בבית.' },
-  { q: 'באילו אזורים אתם פועלים?', a: `כרגע ב${REGIONS.slice(0, -1).join(', ')} ו${REGIONS[REGIONS.length - 1]}.` },
+  { q: 'באילו אזורים אתם פועלים?', a: `כרגע ב${AREA}.` },
   { q: 'איך משלמים?', a: 'מנוי חודשי לפי המסלול, וחשבונית חודשית אחת למזמין/ת השירות. עלות בעלי מקצוע ורכישות נוספת בהתאם להזמנה.' },
 ]
 
@@ -169,12 +178,12 @@ export default function Landing() {
           <div className="lp-hero-text">
             <img className="lp-hero-logo reveal" src={logo('logo-white.png')} alt="Family Care — always with you" width={300} height={98} />
             <span className="lp-eyebrow reveal">מועדון קונסיירז' לגיל השלישי ולמשפחות</span>
-            <h1 className="reveal" style={delay(80)}>הורים בטוחים יותר,<br />משפחה רגועה יותר</h1>
+            <h1 className="reveal" style={delay(80)}>ההורים נהנים מהחיים<br />והמשפחה רגועה</h1>
             <p className="lp-sub reveal" style={delay(160)}>
               <strong>מלווה אישית קבועה</strong> שמגיעה להורים הביתה לפגישות קבועות לפי תוכנית אישית, ומטפלת בכל מה שצריך.
             </p>
-            <ul className="lp-areas reveal" style={delay(200)} aria-label="תחומי השירות">
-              {SERVICES.map((sv) => <li key={sv.title}><Ico name={sv.icon} size={18} /> {sv.title}</li>)}
+            <ul className="lp-areas values reveal" style={delay(200)} aria-label="מה ההורים מקבלים">
+              {HERO_VALUES.map((v) => <li key={v.title}><Ico name={v.icon} size={28} /><b>{v.title}</b><small>{v.text}</small></li>)}
             </ul>
             <div className="lp-cta reveal" style={delay(240)}>
               <a className="lp-btn primary" href="#contact">צרו קשר <Ico name="arrow" size={20} /></a>
@@ -182,7 +191,6 @@ export default function Landing() {
             </div>
             <ul className="lp-trust reveal" style={delay(320)}>
               <li><Ico name="check" size={18} /> מלווה אישית קבועה למשפחה</li>
-              <li><Ico name="check" size={18} /> איכות חיים ובטחון אישי להורים</li>
               <li><Ico name="check" size={18} /> אחריות מלאה ושקיפות עבורכם</li>
               <li><Ico name="check" size={18} /> פגישות קבועות לפי המסלול שבחרתם</li>
             </ul>
@@ -267,7 +275,7 @@ export default function Landing() {
             {plansOpen ? 'הסתרת המסלולים' : 'בחירת מסלול ומחירים'} <Ico name="down" size={22} />
           </button>
         </div>
-        <div id="plans-grid" className="lp-grid three plans" style={plansOpen ? undefined : { display: 'none' }}>
+        <div id="plans-grid" className="lp-grid plans" style={plansOpen ? undefined : { display: 'none' }}>
           {PLAN_RATES.map((r, i) => { const p = { ...PLAN_META[r.id], name: r.name, price: r.fee.toLocaleString('en-US'), extra: r.rate, meetings: r.meetings, hours: r.hours }; return (
             <article key={p.name} className={`lp-plan reveal ${p.featured ? 'featured' : ''}`} style={delay(i * 80)}>
               <h3>{p.name}</h3>
@@ -277,7 +285,7 @@ export default function Landing() {
                 <li><Ico name="check" size={18} /> <strong>משך פגישה: {p.hours} שעות</strong></li>
                 <li><Ico name="check" size={18} /> זמינים לשיחה 24/7</li>
                 {p.calendar && <li><Ico name="check" size={18} /> {p.calendar}</li>}
-                {p.premium && <li><Ico name="check" size={18} /> צ'ופרים לסופ"ש: זר פרחים, עיתון או חלה</li>}
+                {p.perk && <li><Ico name="check" size={18} /> {p.perk}</li>}
                 {PLAN_SHARED.map((f) => (<li key={f}><Ico name="check" size={18} /> {f}</li>))}
               </ul>
               <p className="lp-plan-extra">שעה נוספת: <span dir="ltr">{p.extra} ₪</span></p>
@@ -286,7 +294,7 @@ export default function Landing() {
           )})}
         </div>
         <p className="lp-fine reveal">עלות בעלי מקצוע, רכישות, כרטיסים והסעות נוספת בהתאם להזמנה. פגישה או שעה נוספת בתיאום. <Link to="/policy">למדיניות החברה ולתנאי השירות</Link></p>
-        <p className="lp-regions reveal"><Ico name="pin" size={18} /> פעילים ב{REGIONS.join(' · ')}</p>
+        <p className="lp-regions reveal"><Ico name="pin" size={18} /> פעילים ב{AREA}</p>
       </Section>
 
       <Section id="faq" title="שאלות נפוצות">

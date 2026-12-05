@@ -4,19 +4,20 @@ import { supabase } from '../lib/supabase'
 /** Price sheet: membership fee and extra-hour rate per plan. Extra hours cost more in the evening and at night.
  *  The values below are only the starting point: the live sheet is read from the database (price_sheet) and edited in Finance,
  *  so the public site, the client portal and the admin screens always show the same numbers. */
-export type PlanRate = { id: 'basic' | 'platinum' | 'top_platinum'; name: string; fee: number; meetings: number; hours: number; rate: number }
+export type PlanRate = { id: 'intro' | 'basic' | 'platinum' | 'top_platinum'; name: string; fee: number; meetings: number; hours: number; rate: number }
 
 export const PLAN_RATES: PlanRate[] = [
-  { id: 'basic', name: 'Business', fee: 2950, meetings: 4, hours: 2, rate: 368 },
-  { id: 'platinum', name: 'Platinum', fee: 8350, meetings: 8, hours: 3, rate: 347 },
-  { id: 'top_platinum', name: 'Top Platinum', fee: 15950, meetings: 12, hours: 4, rate: 332 },
+  { id: 'intro', name: 'הכרות', fee: 1000, meetings: 2, hours: 2, rate: 300 },
+  { id: 'basic', name: 'Business', fee: 2400, meetings: 4, hours: 2, rate: 300 },
+  { id: 'platinum', name: 'Platinum', fee: 6720, meetings: 8, hours: 3, rate: 280 },
+  { id: 'top_platinum', name: 'Top Platinum', fee: 12480, meetings: 12, hours: 4, rate: 260 },
 ]
 
 /** Multiplier of the plan's hourly rate by time of day (minutes from midnight, end exclusive). */
 export const RATE_BANDS: { from: number; to: number; mult: number; label: string }[] = [
   { from: 7 * 60, to: 19 * 60, mult: 1, label: '07:00–19:00' },
-  { from: 19 * 60, to: 23 * 60, mult: 1.3, label: '19:00–23:00' },
-  { from: 23 * 60, to: 31 * 60, mult: 1.8, label: '23:00–07:00' },
+  { from: 19 * 60, to: 23 * 60, mult: 1.25, label: '19:00–23:00' },
+  { from: 23 * 60, to: 31 * 60, mult: 1.5, label: '23:00–07:00' },
 ]
 
 export type PriceSheet = { plans: PlanRate[]; evening_pct: number; night_pct: number }
@@ -76,6 +77,6 @@ export function extraHoursCharge(rate: number, start: string, minutes: number): 
 }
 
 export const planFromLabel = (label: string): PlanRate['id'] | '' =>
-  /top/i.test(label) ? 'top_platinum' : /platinum|פלטינום/i.test(label) ? 'platinum' : /business|basic|בסיס|ביזנס/i.test(label) ? 'basic' : ''
+  /top/i.test(label) ? 'top_platinum' : /platinum|פלטינום/i.test(label) ? 'platinum' : /business|basic|בסיס|ביזנס/i.test(label) ? 'basic' : /הכרות|היכרות|intro/i.test(label) ? 'intro' : ''
 
 export const toMinutes = toMin

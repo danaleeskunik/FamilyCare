@@ -141,7 +141,7 @@ h2.wide{{grid-column:1/-1;margin-bottom:-1mm}}
 <div class="body">
   <section class="role"><h2>מה התפקיד?</h2>
     <p>ליווי אישי של אנשים בגיל השלישי: חברה, ליווי לרופאים ולבדיקות, בית קפה וטיול, סידורים ועזרה בטכנולוגיה. כל מלווה מתחברת ללקוח קבוע, כך שנבנית היכרות אמיתית, ולא עוד משמרת אקראית.</p>
-    <div class="areas"><span>רמת השרון</span><span>הרצליה</span><span>צפון תל אביב</span><span>רעננה</span></div>
+    <div class="areas"><span>גוש דן</span><span>השרון</span></div>
   </section>
   <section><h2>מי מתאים?</h2>
     <ul>
@@ -155,7 +155,7 @@ h2.wide{{grid-column:1/-1;margin-bottom:-1mm}}
   <section class="perks">
     <div class="perk">{I_CLOCK}<b>שעות גמישות</b><span>מתאימות ללוח הלימודים ולמבחנים</span></div>
     <div class="perk">{I_HEART}<b>עבודה עם משמעות</b><span>כזו שמרגישים בסוף היום</span></div>
-    <div class="perk">{I_PIN}<b>לקוחות קבועים</b><span>קרוב לבית ולקמפוס, באזור המרכז</span></div>
+    <div class="perk">{I_PIN}<b>לקוחות קבועים</b><span>קרוב לבית ולקמפוס, בגוש דן והשרון</span></div>
     <div class="perk">{I_TEAM}<b>צוות ואפליקציה</b><span>ליווי מקצועי וניהול נוח של הביקורים והשעות</span></div>
   </section>
   <h2 class="wide">איך מצטרפים?</h2>
@@ -196,7 +196,7 @@ p{{margin-top:26px;font-size:36px;line-height:1.45;color:#CFECEA;max-width:900px
 <div class="art">{ILLUSTRATION}</div>
 <div class="txt">
   <h1>סטודנטים/יות? <em>עבודה עם משמעות</em> לצד הלימודים</h1>
-  <p>מלווים אישיים לגיל השלישי ברמת השרון, הרצליה, צפון ת"א ורעננה. שעות גמישות, לקוחות קבועים, שכר הוגן.</p>
+  <p>מלווים אישיים לגיל השלישי בגוש דן והשרון. שעות גמישות, לקוחות קבועים, שכר הוגן.</p>
 </div>
 <div class="cta"><div><div class="l">לפרטים והגשת מועמדות</div><div class="n"><a href="tel:+972549995858" style="color:inherit;text-decoration:none">אלון <bdi>054-9995858</bdi></a></div></div><a class="wa" href="https://wa.me/972549995858" aria-label="פתיחת שיחה בוואטסאפ עם אלון">{WA_ICON}</a></div>
 </div></body></html>"""

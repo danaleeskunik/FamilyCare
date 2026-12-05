@@ -94,7 +94,7 @@ export function PriceSheetCard({ onPay }: { onPay: (kind: 'monthly' | 'extra') =
     setBusy(true)
     const { data, error } = await supabase.rpc('save_price_sheet', { p_plans: plans, p_evening: num(draft.evening), p_night: num(draft.night), p_wage: pricing.wage, p_travel: pricing.travelPerDay })
     setBusy(false)
-    if (error || data !== true) { console.error('save price sheet', error); notify('לא הצלחנו לשמור את המחירון. בדקי שהרצת את 0039.'); return }
+    if (error || data !== true) { console.error('save price sheet', error); notify('לא הצלחנו לשמור את המחירון. בדקי שהרצת את 0047.'); return }
     applyPriceSheet({ plans, evening_pct: num(draft.evening), night_pct: num(draft.night) })
     setDraft(null)
     reload()
@@ -321,7 +321,7 @@ export function FixedExpensesEditor({ rows, onSaved }: { rows: FixedRow[]; onSav
     const del = keep.length ? supabase.from('fixed_expenses').delete().not('name', 'in', `(${keep.map((n) => `"${n.replace(/"/g, '')}"`).join(',')})`) : supabase.from('fixed_expenses').delete().neq('name', '')
     const [d, u] = await Promise.all([del, clean.length ? supabase.from('fixed_expenses').upsert(clean, { onConflict: 'name' }) : Promise.resolve({ error: null })])
     setBusy(false)
-    if (d.error || u.error) { console.error('fixed expenses', d.error, u.error); notify('לא הצלחנו לשמור. בדקי שהרצת את 0039.'); return }
+    if (d.error || u.error) { console.error('fixed expenses', d.error, u.error); notify('לא הצלחנו לשמור. בדקי שהרצת את 0047.'); return }
     notify('ההוצאות הקבועות נשמרו.')
     onSaved()
   }

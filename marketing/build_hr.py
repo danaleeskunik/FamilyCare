@@ -45,7 +45,7 @@ STEPS = [
  ("התאמת מסלול", "מגדירים את בסיס תכולת הפגישות."),
  ("היכרות עם המלווה", "פגישת היכרות והתאמה עם המלווה מהצוות."),
  ("תכנון משותף ביומן", "מתכננים יחד פעילויות ואירועים."),
- ("נהנים משקט", "מקבלים עדכונים, ומדייקים את השירות לאורך הזמן."),
+ ("ההורים נהנים", "מקבלים עדכונים, ומדייקים את השירות לאורך הזמן."),
 ]
 FLOW = [
  ("הודעה", "העובד או ההורים שולחים הודעה בוואטסאפ, מתקשרים או כותבים במייל. מענה בשעות הפעילות, וזמינים לשיחה 24/7."),
@@ -54,9 +54,10 @@ FLOW = [
  ("עדכון", "העובד מקבל סיכום ביצוע, ובית נקי. דו\"ח סיכום באפליקציה."),
 ]
 PLANS = [
- ("Business", "2,950", ["4 פגישות בחודש", "2 שעות לפגישה", "זמינים לשיחה 24/7"], False),
- ("Platinum", "8,350", ["8 פגישות בחודש", "3 שעות לפגישה", "יומן משפחה חלקי, בפגישות", "זמינים לשיחה 24/7", "בימי שישי: פרחים, עיתון או חלה"], True),
- ("Top Platinum", "15,950", ["12 פגישות בחודש", "4 שעות לפגישה", "יומן משפחה ברמה יומית", "זמינים לשיחה 24/7", "בימי שישי: פרחים, עיתון או חלה"], False),
+ ("הכרות", "1,000", ["2 פגישות בחודש", "2 שעות לפגישה", "זמינים לשיחה 24/7"], False),
+ ("Business", "2,400", ["4 פגישות בחודש", "2 שעות לפגישה", "זמינים לשיחה 24/7"], False),
+ ("Platinum", "6,720", ["8 פגישות בחודש", "3 שעות לפגישה", "יומן משפחה חלקי, בפגישות", "זמינים לשיחה 24/7"], True),
+ ("Top Platinum", "12,480", ["12 פגישות בחודש", "4 שעות לפגישה", "יומן משפחה ברמה יומית", "זמינים לשיחה 24/7", "בימי שישי: פרחים"], False),
 ]
 
 why_html = "".join(f'<li>{CHECK}<div><b>{t}</b><span>{d}</span></div></li>' for t, d in WHY)
@@ -110,7 +111,7 @@ h2{{font-size:14.5pt;font-weight:500;color:var(--link);margin-bottom:3mm}}
 .card h3 svg{{color:var(--link)}}
 .card p{{font-size:9.3pt;line-height:1.6;color:var(--ink)}}
 .card .pr{{margin-top:1.8mm}} .card .pr strong{{display:block;font-weight:500;color:var(--link);font-size:9.5pt}}
-.plans{{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}}
+.plans{{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}}
 .plan{{padding:4.5mm;border-radius:4mm;border:1px solid #BFE3DF;background:#fff}}
 .plan h4{{font-size:12.5pt;font-weight:500;direction:ltr;text-align:start;color:var(--header)}}
 .price{{margin:1.5mm 0 2.5mm;padding-bottom:2.5mm;border-bottom:1px solid #D9ECEA;font-size:11pt;color:var(--ink2)}}
@@ -153,7 +154,7 @@ h2{{font-size:14.5pt;font-weight:500;color:var(--link);margin-bottom:3mm}}
     <p class="pr"><strong>תשלום</strong>העברה בנקאית או כרטיס אשראי.</p>
    </div>
   </section>
-  <section class="blk"><h2>מסלולי המועדון</h2><div class="plans">{plans_html}</div><p class="note">אזורי שירות: רמת השרון, הרצליה, צפון תל אביב, רעננה והסביבה</p></section>
+  <section class="blk"><h2>מסלולי המועדון</h2><div class="plans">{plans_html}</div><p class="note">אזורי שירות: גוש דן והשרון</p></section>
  </div>
  <div class="cta">
   <div>

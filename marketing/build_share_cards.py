@@ -27,11 +27,11 @@ COPY = {
  "seniors-brochure": dict(slug="seniors", title="התוכנית שלי,\nעם המלווה שלי.",
       sub="רוצה עצמאות ואיכות חיים. יש לי עוד המון מה לעשות. ביחד.", desc="התוכנית שלי, עם המלווה שלי: מלווה אישית קבועה לאיכות חיים וביטחון אישי."),
  "companions-brochure": dict(slug="companions", title="מלווים אישיים לגיל השלישי",
-      sub="סטודנטים/יות ועובדים/ות סוציאליים/ות: שעות גמישות ושכר הוגן.", desc="הצטרפו כמלווים/ות אישיים/ות לבני הגיל השלישי ברמת השרון, הרצליה, צפון ת\"א ורעננה."),
- "companions-social-pdf": dict(title="מחפשים עבודה עם משמעות לצד הלימודים?", sub="מלווים אישיים לגיל השלישי: שעות גמישות, לקוחות קבועים ושכר הוגן.", desc="מלווים אישיים לגיל השלישי ברמת השרון, הרצליה, צפון ת\"א ורעננה."),
- "companions-social-png": dict(title="מחפשים עבודה עם משמעות לצד הלימודים?", sub="מלווים אישיים לגיל השלישי: שעות גמישות, לקוחות קבועים ושכר הוגן.", desc="מלווים אישיים לגיל השלישי ברמת השרון, הרצליה, צפון ת\"א ורעננה."),
+      sub="סטודנטים/יות ועובדים/ות סוציאליים/ות: שעות גמישות ושכר הוגן.", desc="הצטרפו כמלווים/ות אישיים/ות לבני הגיל השלישי בגוש דן והשרון."),
+ "companions-social-pdf": dict(title="מחפשים עבודה עם משמעות לצד הלימודים?", sub="מלווים אישיים לגיל השלישי: שעות גמישות, לקוחות קבועים ושכר הוגן.", desc="מלווים אישיים לגיל השלישי בגוש דן והשרון."),
+ "companions-social-png": dict(title="מחפשים עבודה עם משמעות לצד הלימודים?", sub="מלווים אישיים לגיל השלישי: שעות גמישות, לקוחות קבועים ושכר הוגן.", desc="מלווים אישיים לגיל השלישי בגוש דן והשרון."),
 }
-COPY["families-brochure-en"] = dict(slug="families-en", en=True, title="Your parents are in good hands. You get peace of mind.",
+COPY["families-brochure-en"] = dict(slug="families-en", en=True, title="Your parents enjoy life. And you hear it from them.",
       sub="A permanent personal companion, everything in one place, and the burden off your shoulders.", desc="Family Care is a private concierge club for older adults and their families.")
 COPY["seniors-brochure-en"] = dict(slug="seniors-en", en=True, title="More time for what you love. We'll take care of the rest.",
       sub="A permanent personal companion and one phone number for everything.", desc="Family Care is a personal service club for older adults. You decide, we take care of it.")
