@@ -272,7 +272,8 @@ export default function Landing() {
       <Section id="plans" tone="white" title="מסלולי מועדון לקוחות יוקרה" lead="בוחרים את המסלול שמתאים לצרכים של ההורים ולקצב של המשפחה.">
         <div className="lp-plans-open reveal">
           <button type="button" className="lp-btn primary lp-btn-xl" aria-expanded={plansOpen} aria-controls="plans-grid" onClick={() => setPlansOpen((o) => !o)}>
-            {plansOpen ? 'הסתרת המסלולים' : 'בחירת מסלול ומחירים'} <Ico name="down" size={22} />
+            {/* both labels share one cell, so the button keeps the width of the longer one */}
+            <span className="lp-swap"><span className={plansOpen ? 'off' : ''}>בחירת מסלול ומחירים</span><span className={plansOpen ? '' : 'off'}>הסתרת המסלולים</span></span> <Ico name="down" size={22} />
           </button>
         </div>
         <div id="plans-grid" className="lp-grid plans" style={plansOpen ? undefined : { display: 'none' }}>

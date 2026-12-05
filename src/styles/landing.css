@@ -180,7 +180,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-btn.pending { opacity: .7; cursor: default; }
 .lp-btn.pending:hover { transform: none; background: inherit; }
 .lp-btn.ghost.pending:hover { background: rgba(255, 255, 255, .08); }
-.lp-plan-cta { margin-top: auto; align-self: stretch; }
+.lp-plan-cta { margin-top: 14px; align-self: stretch; }
 .lp-plan ul { margin-bottom: 28px; }
 .lp-fine a { color: var(--brand-link); text-decoration: underline; text-underline-offset: 3px; }
 .lp-fab { position: fixed; z-index: 40; inset-inline-end: 16px; inset-block-end: calc(16px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px; border-radius: 999px; background: var(--brand-bright); color: var(--on-bright); box-shadow: var(--shadow-lift); font: 500 16px/1 var(--font-ui); }
@@ -336,7 +336,10 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 /* Plans reveal button, extra-hour line, emphasised policy clauses */
 .lp-plans-open { display: flex; justify-content: center; margin-bottom: 40px; }
 .lp-btn-xl { min-height: 64px; padding: 0 40px; font-size: 20px; }
-.lp-plan-extra { margin-top: 14px; font-size: 13.5px; color: var(--ink-2); text-align: center; }
+.lp-swap { display: grid; text-align: center; }
+.lp-swap > span { grid-area: 1 / 1; }
+.lp-swap > .off { visibility: hidden; }
+.lp-plan-extra { margin-top: auto; font-size: 13.5px; color: var(--ink-2); text-align: center; }
 .lp-doc-sec ol.lp-doc-items > li.lp-doc-em { padding: 16px 18px; border-radius: 14px; background: var(--tint); border-inline-start: 4px solid var(--brand-action); }
 .lp-doc-sec ol.lp-doc-items > li.lp-doc-em p { font-weight: 500; }
 
