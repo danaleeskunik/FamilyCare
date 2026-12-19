@@ -177,7 +177,7 @@ export default function Landing() {
         <div className="lp-wrap lp-hero-in">
           <div className="lp-hero-text">
             <img className="lp-hero-logo reveal" src={logo('logo-white.png')} alt="Family Care — always with you" width={300} height={98} />
-            <h1 className="reveal" style={delay(80)}>מועדון קונסיירז' למשפחה<br />והגיל השלישי</h1>
+            <h1 className="reveal" style={delay(80)}>מועדון קונסיירז' פרטי למשפחה<br />והגיל השלישי</h1>
             <p className="lp-sub reveal" style={delay(160)}>
               <strong>מלווה אישית קבועה</strong> שמגיעה לפגישות לפי תוכנית שקבעתם ומטפלת בכל מה שצריך
             </p>
