@@ -53,7 +53,7 @@ const HERO_VALUES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'home', title: 'עצמאות', text: 'בבית שלכם. בקצב שלכם' },
   { icon: 'chat', title: 'מישהו לשוחח איתו', text: 'אתם לא לבד' },
   { icon: 'heart', title: 'איכות חיים', text: 'קפה, סידורים, תרבות' },
-  { icon: 'shield', title: 'ביטחון אישי', text: 'מלווה קבוע, בית בטוח' },
+  { icon: 'shield', title: 'ביטחון אישי', text: 'מלווה קבועה, בית בטוח' },
 ]
 
 const FAQ = [
