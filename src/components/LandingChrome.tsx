@@ -34,6 +34,7 @@ const PATHS = {
 export type IconName = keyof typeof PATHS
 
 export function Ico({ name, size = 24 }: { name: IconName; size?: number }) {
+  if (name === 'fc') return <img src={logo('fc-m.png')} alt="" width={size} height={size} style={{ objectFit: 'contain' }} aria-hidden="true" />
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name]} />
