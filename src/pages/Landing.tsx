@@ -8,10 +8,10 @@ import { ContactBtn, FloatingContact, Ico, LpFooter, LpNav, delay, logo, type Ic
 
 
 const ABOUT: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'shield', title: 'איכות חיים וביטחון אישי', text: 'ההורים נהנים מהחיים, ומספרים לכם כמה כיף להם.' },
-  { icon: 'heart', title: 'חברת בוטיק מוכוונת שירות', text: 'אדיבים, מסורים ומקצועיים ביותר.' },
-  { icon: 'users', title: 'מתאימים את עצמנו אליכם', text: 'כדי שהמשפחה תיהנה מאיכות חיים ובטחון אישי.' },
-  { icon: 'check', title: 'מבצעים ברקע את התהליכים', text: 'מההזמנה ועד סיום הביצוע.' },
+  { icon: 'shield', title: 'עצמאות, איכות חיים ובטחון אישי', text: 'מלווה אישי שסומכים ומבצע עבורכם' },
+  { icon: 'heart', title: 'חברת בוטיק מוכוונת שירות מותאמת עבורכם', text: 'מלווה ערכי, אדיב, מסור ומקצועי' },
+  { icon: 'fc', title: 'מלווים - מהתחום החברתי', text: 'אנו מבצעים התאמה בין המלווה למשפחה לצרכים השונים' },
+  { icon: 'gear', title: 'מתאמים בעלי מקצוע עבור המשפחה והבית', text: 'תיאום/הזמנה, ביצוע, בדיקת איכות וסיום' },
 ]
 
 const STEPS = [
@@ -199,7 +199,7 @@ export default function Landing() {
         <a className="lp-scroll" href="#about"><span>גללו כדי לראות עוד</span><Ico name="down" size={22} /></a>
       </header>
 
-      <Section id="about" tone="white" title="אודות Family Care" lead="מועדון לקוחות יוקרה לאיכות חיים, המציע שירותי Concierge אישיים למשפחה, במודל One Stop Shop.">
+      <Section id="about" tone="white" title="אודות Family Care" lead="מועדון לקוחות יוקרה לעצמאות ואיכות חיים, המציע שירותי Concierge אישיים למשפחה. במודל One Stop Shop.">
         <div className="lp-grid four">
           {ABOUT.map((a, i) => (
             <article key={a.title} className="lp-fact reveal" style={delay(i * 70)}>
@@ -210,7 +210,7 @@ export default function Landing() {
           ))}
         </div>
         <p className="lp-about-note reveal">
-          מאחורינו חמש שנות ניסיון אישי בחיי היום-יום של משפחה מודרנית ובמגוון רחב של צרכים: ניהול הבית ואחזקתו, טיפול רפואי, תרבות ופנאי, תהליכים משפטיים ועוד. עמלנו לדייק את הצרכים של המשפחה ושל הגיל השלישי, כדי להעניק שירות באיכות של מועדון יוקרה.
+          מאחורינו חמש שנות ניסיון אישי בחיי היום-יום של משפחה מודרנית ובמגוון רחב של צרכים: ביחד, פנאי ותרבות, ניהול משק הבית ואחזקתו, דיגיטל, ליווי רפואי, תהליכים משפטיים ובירוקרטיה. עמלנו לדייק את צרכי המשפחה והגיל השלישי, כדי להעניק שירות באיכות של מועדון יוקרה.
         </p>
       </Section>
 
