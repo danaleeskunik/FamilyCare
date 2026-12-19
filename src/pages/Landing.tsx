@@ -114,7 +114,7 @@ function ServiceGrid() {
             <span className="lp-ico"><Ico name={s.icon} /></span>
             <h3>{s.title}</h3>
             <p>{s.text}</p>
-            <span className="lp-more">למידע נוסף <Ico name="plus" size={16} /></span>
+            <span className="lp-more">מידע נוסף +</span>
           </button>
           {open === i && (
             <div className="lp-pop" id={`svc-pop-${i}`} role="dialog" aria-modal="true" aria-labelledby={`svc-pop-t-${i}`} ref={popRef}>
