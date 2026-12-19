@@ -177,10 +177,9 @@ export default function Landing() {
         <div className="lp-wrap lp-hero-in">
           <div className="lp-hero-text">
             <img className="lp-hero-logo reveal" src={logo('logo-white.png')} alt="Family Care — always with you" width={300} height={98} />
-            <span className="lp-eyebrow reveal">מועדון קונסיירז' לגיל השלישי ולמשפחות</span>
-            <h1 className="reveal" style={delay(80)}>ההורים נהנים מהחיים<br />והמשפחה רגועה</h1>
+            <h1 className="reveal" style={delay(80)}>מועדון קונסיירז' למשפחה והגיל השלישי</h1>
             <p className="lp-sub reveal" style={delay(160)}>
-              <strong>מלווה אישית קבועה</strong> שמגיעה להורים הביתה לפגישות קבועות לפי תוכנית אישית, ומטפלת בכל מה שצריך.
+              <strong>מלווה אישית קבועה</strong> שמגיעה לפגישות לפי תוכנית שקבעתם ומטפלת בכל מה שצריך.
             </p>
             <ul className="lp-areas values reveal" style={delay(200)} aria-label="מה ההורים מקבלים">
               {HERO_VALUES.map((v) => <li key={v.title}><Ico name={v.icon} size={28} /><b>{v.title}</b><small>{v.text}</small></li>)}
