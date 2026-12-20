@@ -1457,3 +1457,48 @@ export const BIZ_SEEDS: BizSeed[] = [
   "notes": ""
  }
 ]
+
+// --- Priority ordering for business-development calls (2026-12-21) ---
+// Highest chance first: warm relationship (handled separately), professional
+// referrers who meet families at the decision moment, Ramat Hasharon local
+// trust channels, sheltered-housing networks, independent family offices,
+// employers/HR, communities abroad (admin permission, slower), banks last.
+export type Priority = 'high' | 'medium' | 'low'
+export const PRIORITY_LABEL: Record<Priority, string> = { high: 'גבוה', medium: 'בינוני', low: 'נמוך' }
+
+export const CALL_BLOCKS = [
+  { time: '09:00–11:00', title: 'מפנים מקצועיים', names: ['עו"ד אילה פולק־משה', "בלב שלם B'Lev Shalem", 'עו"ד אור אריה', 'ד"ר רונן בן יוסף', 'עו"ד שביט בן־חורין', 'ד"ר אפרת ויזל', 'ד"ר אלכסנדר גינזבורג', 'מרכז אורים', 'ברטה שמעוני', 'נורית מי־דן'] },
+  { time: '11:00–13:00', title: 'רמת השרון והסביבה', names: ['בית מלינוב / "ביתנו"', 'מועדון א.ל.ה — האגודה למען האזרח הוותיק רמת השרון', 'רשת מגוונים — מרכזים קהילתיים רמת השרון', 'קאנטרי רמת השרון', 'צוות טיפול באזרחים ותיקים, אגף הרווחה והקהילה', 'שי"ל רמת השרון — שירות ייעוץ לאזרח', 'מועדון ספורט כפר שמריהו', 'מועדון הזהב רעננה — מחלקת הגמלאים', 'בית בלב רמת השרון + בית בלב פתח תקווה (רשת מכבי)', '7. נווה אביב — Neve Aviv (דיור מוגן, Kfar Shmaryahu)'] },
+  { time: '13:00–15:00', title: 'פמילי אופיס ומעסיקים', names: ['Lucid Investments', 'Fidelis Family Office', 'Raveh Ravid Family Office', 'Goldrock', 'Benchmark Financial Services', 'אמדוקס, רעננה', 'NICE, רעננה'] },
+  { time: '15:00–16:00', title: 'קהילות ומעקבים', names: ['ESRA (English Speaking Residents Association)', 'Telfed (South African Zionist Federation, Israel)', 'נשים בעולם של הזדמנויות — רילוקיישן'] },
+] as const
+
+export const CALL_ORDER: string[] = CALL_BLOCKS.flatMap((b) => [...b.names])
+
+const normName = (s: string) => s.replace(/[^0-9a-zא-ת]/gi, '').toLowerCase()
+
+export function priorityScore(x: { name: string; org_type?: string | null; notes?: string | null; phone?: string | null }): number {
+  const n = x.name
+  if (n.includes('דני שטיינמץ')) return 1000 // warm, already met — follow-up, not call queue
+  const idx = CALL_ORDER.findIndex((c) => normName(c) === normName(n))
+  if (idx >= 0) return 900 - idx
+  const org = x.org_type ?? ''
+  const text = `${n} ${x.notes ?? ''}`
+  let s = 0
+  if (org === 'מפנה') s = 700
+  else if (org === 'עירייה' || org === 'קאנטרי') s = 650
+  else if (org === 'דיור מוגן') s = 600
+  else if (org === 'פמילי אופיס') s = 500
+  else if (org === 'מעסיק') s = 480
+  else if (org === 'קהילה') s = 350
+  else s = 300
+  if (/רמת השרון/.test(text)) s += 60
+  if (/אמדוקס|NICE|הראל|מיקרוסופט|צ'ק פוינט|הפניקס/.test(n)) s = Math.max(s, 520)
+  if (/Bank|בנק|UBS|Pictet|Julius|Lombard|EFG|Rothschild|Citi|HSBC|Safra|Trust|Deloitte|BDO|EY |KPMG/.test(n)) s = Math.min(s, 200)
+  if (x.phone) s += 20
+  return s
+}
+export const priorityOf = (x: Parameters<typeof priorityScore>[0]): Priority => {
+  const s = priorityScore(x)
+  return s >= 650 ? 'high' : s >= 450 ? 'medium' : 'low'
+}
