@@ -130,21 +130,21 @@ function TaskForm({ editId, preset }: { editId: string | null; preset: Record<st
 
 // ---------------------------------------------------------------- Client
 type ClientRow = Record<string, string | number | null>
-function ClientForm({ editId, initial, ordererName, ordererPhone }: { editId: string | null; initial?: ClientRow; ordererName?: string; ordererPhone?: string }) {
+function ClientForm({ editId, initial, ordererName, ordererPhone, preset }: { editId: string | null; initial?: ClientRow; ordererName?: string; ordererPhone?: string; preset?: Record<string, string> }) {
   const { clients, assignable, regions, plans, saveClient, closeForm, notify } = useStore()
   const i = initial ?? {}
   const str = (k: string) => (i[k] == null ? '' : String(i[k]))
   const existingTrial = str('trial_ends_on')
   const [v, setV] = useState({
-    name: str('full_name'), birthDate: str('birth_date'), regionId: str('region_id'), planId: str('plan_id') || 'basic',
+    name: str('full_name') || preset?.clientName || '', birthDate: str('birth_date'), regionId: str('region_id'), planId: str('plan_id') || preset?.planId || 'basic',
     trial: editId ? !!existingTrial && existingTrial >= TODAY : false, companionId: str('regular_companion_id'), orderer: ordererName ?? '', ordererPhone: ordererPhone ?? '',
-    phone: str('phone'), address: str('address'), buildingCode: str('building_code'), dependency: str('dependency_level'),
-    mobilityNotes: str('mobility_notes'), cognitiveNotes: str('cognitive_notes'), cap: str('monthly_budget_cap'), cardLast4: str('card_last4'),
+    phone: str('phone'), address: str('address') || preset?.address || '', buildingCode: str('building_code'), dependency: str('dependency_level'),
+    mobilityNotes: str('mobility_notes') || preset?.mobilityNotes || '', cognitiveNotes: str('cognitive_notes') || preset?.cognitiveNotes || '', cap: str('monthly_budget_cap'), cardLast4: str('card_last4'),
   })
   const [err, setErr] = useState<Errors>({})
   // A new client continues to the intake questionnaire; answers are saved together with the client.
   const [step, setStep] = useState<1 | 2>(1)
-  const [intake, setIntake] = useState<Answers>({})
+  const [intake, setIntake] = useState<Answers>(() => { try { return preset?.intake ? JSON.parse(preset.intake) as Answers : {} } catch { return {} } })
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof typeof v>(k: K) => (val: (typeof v)[K]) => setV((s) => ({ ...s, [k]: val }))
 
@@ -613,7 +613,7 @@ export default function FormHost() {
         ? <EditLoader key={`c-${id}`} title="עריכת פרטי לקוח/ה" load={() => fetchClientForEdit(id)}>
             {(d) => <ClientForm editId={id} initial={d.client as ClientRow} ordererName={(d.orderer?.full_name as string) ?? ''} ordererPhone={(d.orderer?.phone as string) ?? ''} />}
           </EditLoader>
-        : <ClientForm key="client" editId={null} ordererName={preset.orderer} ordererPhone={preset.ordererPhone} />
+        : <ClientForm key="client" editId={null} ordererName={preset.orderer} ordererPhone={preset.ordererPhone} preset={preset} />
     case 'vendor':
       return id
         ? <EditLoader key={`v-${id}`} title="עריכת ספק" load={() => fetchVendorForEdit(id)}>{(d) => <VendorForm editId={id} initial={d as never} />}</EditLoader>
