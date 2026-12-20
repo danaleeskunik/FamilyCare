@@ -2757,3 +2757,11 @@ alter table public.leads
 alter table public.leads drop constraint if exists leads_status_check;
 update public.leads set status = 'scheduled' where status = 'meeting';
 alter table public.leads add constraint leads_status_check check (status in ('new', 'talked', 'scheduled', 'joined', 'not_relevant'));
+-- 0049: business-development fields on leads (partner kind): area, audience, next step, contact date, org type. Safe to run more than once.
+
+alter table public.leads
+  add column if not exists area text,
+  add column if not exists audience text,
+  add column if not exists next_step text,
+  add column if not exists contact_date date,
+  add column if not exists org_type text;
