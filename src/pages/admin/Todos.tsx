@@ -71,7 +71,7 @@ export default function Todos() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-2)' : undefined }}>{t.title} {due(t)}</div>
         {t.details && <p className="card-meta" style={{ marginTop: 4, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.details}</p>}
-        {t.link && !t.done && <Link className="btn secondary sm" style={{ marginTop: 8 }} to={t.link}>לדוח של המלווה/ת</Link>}
+        {t.link && !t.done && <Link className="btn secondary sm" style={{ marginTop: 8 }} to={t.link}>פתיחה</Link>}
       </div>
       {removing === t.id
         ? <span className="lead-confirm"><Button size="sm" variant="danger" onClick={() => void remove(t.id)}>מחיקה</Button><Button size="sm" variant="quiet" onClick={() => setRemoving(null)}>ביטול</Button></span>
