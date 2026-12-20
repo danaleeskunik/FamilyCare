@@ -294,7 +294,7 @@ export default function Landing() {
             </article>
           )})}
         </div>
-        <p className="lp-fine reveal">עלות בעלי מקצוע, רכישות, כרטיסים והסעות נוספת בהתאם להזמנה. פגישה או שעה נוספת בתיאום. <Link to="/policy">למדיניות החברה ולתנאי השירות</Link></p>
+        <p className="lp-fine reveal">עלות שירות חיצוני של בעלי מקצוע, רכישות, בילוי, הסעות וכדומה הם בנוסף למחיר המסלול שבחרתם. פגישה או שעה נוספת בתיאום. <Link to="/policy">למדיניות החברה ולתנאי השירות</Link></p>
         <p className="lp-regions reveal"><Ico name="pin" size={18} /> פעילים ב{AREA}</p>
       </Section>
 
