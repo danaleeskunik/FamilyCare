@@ -13,6 +13,7 @@ const TABS = [
   { id: 'schedule', to: '/admin/schedule', label: 'תכנית שבועית' },
   { id: 'todos', to: '/admin/todos', label: 'משימות לטיפול' },
   { id: 'leads', to: '/admin/leads', label: 'לידים' },
+  { id: 'leads', to: '/admin/bizdev', label: 'פיתוח עסקי' },
   { id: 'finance', to: '/admin/finance', label: 'כספים' },
   { id: 'finance', to: '/admin/receipts', label: 'חשבוניות' },
   { id: 'materials', to: '/admin/materials', label: 'חומרים' },
