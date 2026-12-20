@@ -47,6 +47,33 @@ type Fields = {
 
 /** Split a row into editable fields: description text stays in notes, labelled
  *  lines become fields. Email/website found inside seed descriptions prefill too. */
+
+/** Seed descriptions came from research files: English fragments, URLs, emails,
+ *  verification codes. Show Alon clean short Hebrew only. */
+function cleanDescription(raw: string): string {
+  const parts = raw
+    .replace(/https?:\/\/[^\s·]+/g, ' ')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, ' ')
+    .split(/[·|\n]/)
+    .map((x) => x.trim()
+      .replace(/^(למה|קשר|גישה|עדיפות|הערה|מקור)\s*:\s*/, '')
+      .replace(/\b(Trigger|Caution|Note|Possible|Verified|Unverified|via|Top 10)\b.*$/i, '')
+      .replace(/\s+[VU](\s|$)/g, ' ')
+      .replace(/[\w-]+\.(co\.il|com|org\.il|net|info|biz)\b/g, '')
+      .replace(/\(?\d{2,4}[- ]\d{3,4}[- ]?\d{0,4}\)?/g, '')
+      .trim())
+    .filter((x) => {
+      if (x.length < 4) return false
+      const he = (x.match(/[א-ת]/g) ?? []).length
+      const en = (x.match(/[A-Za-z]/g) ?? []).length
+      return he >= 4 && he >= en * 0.7
+    })
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const x of parts) { const k = x.slice(0, 30); if (!seen.has(k)) { seen.add(k); out.push(x) } }
+  return out.slice(0, 3).join(' · ').slice(0, 320)
+}
+
 function fieldsOf(r: Row): Fields {
   const extras = emptyExtras()
   const parsed: Record<string, string> = {}
@@ -58,13 +85,14 @@ function fieldsOf(r: Row): Fields {
     if (key && m) { parsed[key] = m[2].trim(); continue }
     kept.push(line)
   }
-  const notes = kept.join('\n').trim()
+  const rawNotes = kept.join('\n').trim()
+  const notes = cleanDescription(rawNotes) || rawNotes.split('\n')[0]?.slice(0,120) || ''
   for (const f of EXTRA) extras[f.key] = parsed[f.key] ?? ''
   extras.send_material = parsed.send_material ?? ''
-  if (!extras.website) extras.website = notes.match(/https?:\/\/[^\s]+/)?.[0] ?? ''
+  if (!extras.website) extras.website = rawNotes.match(/https?:\/\/[^\s]+/)?.[0] ?? ''
   return {
     name: r.name, phone: r.phone ?? '',
-    email: r.email ?? parsed.email ?? notes.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? '',
+    email: r.email ?? parsed.email ?? rawNotes.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? '',
     org_type: r.org_type ?? parsed.org_type ?? 'מפנה',
     area: r.area ?? parsed.area ?? '',
     contact_date: r.contact_date ?? parsed.contact_date ?? '',
@@ -172,8 +200,8 @@ export default function BizDev() {
     let added = 0
     for (let i = 0; i < fresh.length; i += 50) {
       const batch = fresh.slice(i, i + 50).map((x) => { const danny = x.name.includes('דני שטיינמץ'); const st = danny ? 'talked' : 'new'; const nxt = danny ? 'לקדם פיתוח עסקי ל-FC, כפי שסוכם בפגישה 20.12' : 'יצירת קשר ראשוני'; return setupNeeded
-        ? { name: x.name, phone: x.phone, status: st, kind: 'partner', notes: `${x.notes}\nעדיפות: ${PRIORITY_LABEL[priorityOf(x)]}\nאזור: ${x.area}\nקהל יעד: ${x.audience}\nסוג: ${x.org_type}\nצעד הבא: ${nxt}` }
-        : { name: x.name, phone: x.phone, status: st, kind: 'partner', notes: x.notes, area: x.area || null, audience: x.audience || null, org_type: x.org_type, next_step: nxt } })
+        ? { name: x.name, phone: x.phone, status: st, kind: 'partner', notes: `${cleanDescription(x.notes)}\nעדיפות: ${PRIORITY_LABEL[priorityOf(x)]}\nאזור: ${x.area}\nקהל יעד: ${x.audience}\nסוג: ${x.org_type}\nצעד הבא: ${nxt}` }
+        : { name: x.name, phone: x.phone, status: st, kind: 'partner', notes: cleanDescription(x.notes), area: x.area || null, audience: x.audience || null, org_type: x.org_type, next_step: nxt } })
       const { error: e, count } = await supabase.from('leads').insert(batch, { count: 'exact' })
       if (e) { setError(`נטענו ${added} ואז נעצרנו. אפשר לנסות שוב.`); break }
       added += count ?? batch.length
