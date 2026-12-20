@@ -40,7 +40,7 @@ const FAMILY: { icon: IconName; text: string }[] = [
 ]
 
 const PLAN_META: Record<string, { perk: string; calendar: string }> = {
-  intro: { perk: '', calendar: '' },
+  intro: { perk: 'מוגבל לחודש ניסיון אחד', calendar: '' },
   basic: { perk: '', calendar: '' },
   platinum: { perk: '', calendar: 'ניהול יומן משפחה חלקי (בפגישות)' },
   top_platinum: { perk: 'צ׳ופרים לסופ"ש: זר פרחים', calendar: 'ניהול יומן משפחה ברמה יומית' },
@@ -286,8 +286,8 @@ export default function Landing() {
                 <li><Ico name="check" size={18} /> <strong>משך פגישה: {p.hours} שעות</strong></li>
                 <li><Ico name="check" size={18} /> זמינים לשיחה כשצריך</li>
                 {p.calendar && <li><Ico name="check" size={18} /> {p.calendar}</li>}
-                {p.perk && <li><Ico name="check" size={18} /> {p.perk}</li>}
                 {PLAN_SHARED.map((f) => (<li key={f}><Ico name="check" size={18} /> {f}</li>))}
+                {p.perk && <li><Ico name="check" size={18} /> {p.perk}</li>}
               </ul>
               <p className="lp-plan-extra">שעה נוספת: <span dir="ltr">{p.extra} ₪</span></p>
               <a className="lp-btn sm lp-plan-cta solid" href="#contact">להצטרפות ופרטים</a>
