@@ -42,12 +42,25 @@ const STATUSES: { value: Status; label: string }[] = [
 ]
 
 type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; lost_reason?: string | null } & Partial<Record<ExtraKey, string | null>>
-const fromRow = (r: Row): Lead => ({
-  id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: r.notes,
-  createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null,
-  heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '',
-  extras: Object.fromEntries(EXTRA.map((f) => [f.key, r[f.key] ?? ''])) as Extras,
-})
+const fromRow = (r: Row): Lead => {
+  // Extras may be packed as labelled lines in notes (before migration 0050 runs):
+  // parse them back into fields and keep only the free conversation text in notes.
+  const extras = emptyExtras()
+  const kept: string[] = []
+  for (const line of (r.notes ?? '').split('\n')) {
+    const m = line.match(/^([^:]{2,45}):\s*(.+)$/)
+    const field = m ? EXTRA.find((f) => f.label === m[1].trim()) : undefined
+    if (field && m) { extras[field.key] = m[2].trim(); continue }
+    kept.push(line)
+  }
+  for (const f of EXTRA) if (r[f.key]) extras[f.key] = r[f.key] as string
+  return {
+    id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: kept.join('\n').trim(),
+    createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null,
+    heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '',
+    extras,
+  }
+}
 
 /** Israeli mobile/landline → international digits for wa.me; null if there is no usable number. */
 function waNumber(phone: string | null): string | null {
@@ -71,22 +84,25 @@ const isMissingTable = (e: { code?: string; message?: string } | null) => !!e &&
 
 const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
 
-function ExtraFields({ values, onChange }: { values: Extras; onChange: (k: ExtraKey, v: string) => void }) {
+function ExtraFields({ values, onChange, onBlurSave }: { values: Extras; onChange: (k: ExtraKey, v: string) => void; onBlurSave?: () => void }) {
   return (
     <div style={grid}>
       {EXTRA.map((f) => (
         <label key={f.key} className="card-meta">{f.label}
-          <input className="input" placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} />
+          <input className="input" placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} onBlur={() => onBlurSave?.()} />
         </label>
       ))}
     </div>
   )
 }
 
-function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onDelete }: {
+function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity, onDelete }: {
   lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null
-  onNotes: (id: string, text: string) => Promise<void>; onExtras: (id: string, x: Extras) => Promise<void>; onDelete: (id: string) => void
+  onNotes: (id: string, text: string, x: Extras) => Promise<void>; onExtras: (id: string, x: Extras, baseNotes: string) => Promise<void>
+  onIdentity: (id: string, name: string, phone: string) => Promise<void>; onDelete: (id: string) => void
 }) {
+  const [name, setName] = useState(lead.name)
+  const [phone, setPhone] = useState(lead.phone ?? '')
   const [notes, setNotes] = useState(lead.notes)
   const [extras, setExtras] = useState<Extras>(lead.extras)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
@@ -100,11 +116,11 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onDelete }:
     if (!dirty.current) return
     dirty.current = false
     setState('saving')
-    await onNotes(lead.id, latest.current)
+    await onNotes(lead.id, latest.current, extras)
     setState('saved')
-  }, [lead.id, onNotes])
+  }, [lead.id, onNotes, extras])
 
-  useEffect(() => () => { clearTimeout(timer.current); if (dirty.current) void onNotes(lead.id, latest.current) }, [lead.id, onNotes])
+  useEffect(() => () => { clearTimeout(timer.current) }, [])
 
   const change = (v: string) => {
     setNotes(v); latest.current = v; dirty.current = true; setState('idle')
@@ -146,12 +162,18 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onDelete }:
         </div>
       </div>
       {summary.length > 0 && <div className="card-meta">{summary.join(' · ')}</div>}
-      <details>
-        <summary className="card-meta" style={{ cursor: 'pointer' }}>פרטי שיחת פתיחה</summary>
-        <div style={{ paddingTop: 10 }} onBlur={() => void onExtras(lead.id, extras)}>
-          <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+      <div>
+        <strong style={{ fontSize: 15 }}>פרטי שיחת פתיחה — אפשר לערוך, נשמר ביציאה מהשדה</strong>
+        <div style={{ ...grid, paddingTop: 10 }}>
+          <label className="card-meta">שם ההורה
+            <input className="input" aria-label="שם ההורה" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name !== lead.name) void onIdentity(lead.id, name.trim(), phone) }} /></label>
+          <label className="card-meta">טלפון
+            <input className="input" aria-label="טלפון" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => { if (phone !== (lead.phone ?? '')) void onIdentity(lead.id, name.trim() || lead.name, phone) }} /></label>
         </div>
-      </details>
+        <div style={{ paddingTop: 10 }}>
+          <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} onBlurSave={() => void onExtras(lead.id, extras, notes)} />
+        </div>
+      </div>
       <label className="lead-extra"><span>תאריך מעקב</span>
         <input className="input" type="date" dir="ltr" value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
       </label>
@@ -257,18 +279,29 @@ export default function Leads() {
     })
   }, [openForm])
 
-  const saveNotes = useCallback(async (id: string, text: string) => {
-    const { error: e } = await supabase.from('leads').update({ notes: text }).eq('id', id)
+  const saveNotes = useCallback(async (id: string, text: string, x: Extras) => {
+    const packed = colsMissing ? packNotes(x, text.trim()) : text
+    const { error: e } = await supabase.from('leads').update({ notes: packed }).eq('id', id)
     if (e) setError('לא הצלחנו לשמור את תוכן השיחה.')
-    else setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, notes: text, updatedAt: new Date().toISOString() } : l)))
-  }, [])
-
-  const saveExtras = useCallback(async (id: string, x: Extras) => {
-    setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, extras: x, updatedAt: new Date().toISOString() } : l)))
-    if (colsMissing) return // kept on screen; packed into notes on next save after the system update
-    const { error: e } = await supabase.from('leads').update(Object.fromEntries(EXTRA.map((f) => [f.key, x[f.key].trim() || null]))).eq('id', id)
-    if (e) setError('לא הצלחנו לשמור את פרטי השיחה.')
+    else setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, notes: text, extras: x, updatedAt: new Date().toISOString() } : l)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colsMissing])
+
+  const saveExtras = useCallback(async (id: string, x: Extras, baseNotes: string) => {
+    setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, extras: x, updatedAt: new Date().toISOString() } : l)))
+    const payload = colsMissing
+      ? { notes: packNotes(x, baseNotes.trim()) }
+      : Object.fromEntries(EXTRA.map((f) => [f.key, x[f.key].trim() || null]))
+    const { error: e } = await supabase.from('leads').update(payload).eq('id', id)
+    if (e) setError('לא הצלחנו לשמור את פרטי השיחה.')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colsMissing])
+
+  const saveIdentity = useCallback(async (id: string, name: string, phone: string) => {
+    const { error: e } = await supabase.from('leads').update({ name, phone: phone.trim() || null }).eq('id', id)
+    if (e) setError('לא הצלחנו לשמור את השם או הטלפון.')
+    else setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, name, phone: phone.trim() || null, updatedAt: new Date().toISOString() } : l)))
+  }, [])
 
   const remove = useCallback(async (id: string) => {
     const prev = leads
@@ -336,12 +369,11 @@ export default function Leads() {
               <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
             </label>
           </div>
-          <details>
-            <summary className="card-meta" style={{ cursor: 'pointer' }}>פרטי שיחת פתיחה</summary>
-            <div style={{ paddingTop: 10 }}>
-              <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
-            </div>
-          </details>
+          <div>
+            <strong style={{ fontSize: 15 }}>פרטי שיחת פתיחה</strong>
+            <div className="card-meta" style={{ marginBottom: 8 }}>מקום מגורים, שפה, מוגבלויות, למה פנו ומה צריך — ממלאים מה שעולה בשיחה, עובר אחר כך לתיק הלקוח.</div>
+            <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+          </div>
           <textarea className="input" rows={2} placeholder="תוכן השיחה: מה דובר, מה חשוב לזכור" aria-label="תוכן השיחה" value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div><Button type="submit" icon="plus" disabled={adding || !name.trim() || !phone.trim()}>הוספה</Button></div>
         </form>
@@ -375,7 +407,7 @@ export default function Leads() {
 
       {loading ? <p className="muted" role="status">טוענת…</p>
         : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. מוסיפים את הראשונה למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
-        : <div className="lead-list">{shown.map((l) => <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onExtras={saveExtras} onDelete={remove} />)}</div>}
+        : <div className="lead-list">{shown.map((l) => <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />)}</div>}
     </>
   )
 }
