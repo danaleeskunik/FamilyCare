@@ -12,13 +12,6 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
 const ORG_TYPES = ['מפנה', 'דיור מוגן', 'קאנטרי', 'עירייה', 'מעסיק', 'פמילי אופיס', 'קהילה', 'אחר']
-const SETUP_SQL = `alter table public.leads
-  add column if not exists area text,
-  add column if not exists audience text,
-  add column if not exists next_step text,
-  add column if not exists contact_date date,
-  add column if not exists org_type text;`
-
 const waNumber = (phone: string | null) => {
   const d = (phone ?? '').replace(/\D/g, '')
   if (d.length < 8) return null
@@ -63,7 +56,7 @@ export default function BizDev() {
       : { ...base, notes: form.notes, area: form.area || null, audience: form.audience || null, next_step: form.next_step || null, contact_date: form.contact_date || null, org_type: form.org_type }
     const { data, error: e } = await supabase.from('leads').insert(payload).select('*').single()
     setSaving(false)
-    if (e || !data) { setError('לא הצלחנו לשמור. אם זו הפעם הראשונה, צריך להריץ את ה-SQL שלמעלה ב-Supabase.'); return }
+    if (e || !data) { setError('לא הצלחנו לשמור. אפשר לנסות שוב.'); return }
     setRows((cur) => [data as Row, ...cur])
     setForm({ name: '', area: '', contact_date: today(), phone: '', audience: '', notes: '', next_step: '', org_type: 'מפנה', status: 'new', follow_up_on: '' })
   }
@@ -106,9 +99,8 @@ export default function BizDev() {
   return (
     <>
       {setupNeeded && (
-        <Callout tone="warning" title="עוד צעד אחד כדי שהטופס יישמר מלא">
-          <p>צריך להריץ פעם אחת ב-Supabase: נכנסים ל-SQL Editor, מדביקים את זה ולוחצים Run. עד אז הרשומות נשמרות, והפרטים הנוספים נכתבים בתוך ההערות.</p>
-          <pre dir="ltr" style={{ whiteSpace: 'pre-wrap', textAlign: 'left' }}>{SETUP_SQL}</pre>
+        <Callout tone="warning" title="הערה">
+          <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר.</p>
         </Callout>
       )}
       {error && <Callout tone="warning" title="משהו לא הצליח">{error}</Callout>}
