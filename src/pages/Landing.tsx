@@ -269,7 +269,7 @@ export default function Landing() {
         </ul>
       </Section>
 
-      <Section id="plans" tone="white" title="מסלולי מועדון לקוחות יוקרה" lead="בוחרים את המסלול שמתאים לצרכים של ההורים ולקצב של המשפחה.">
+      <Section id="plans" tone="white" title="מסלולי מועדון לקוחות יוקרה" lead="בוחרים את המסלול שמתאים לצרכי המשפחה וההורים בקצב שלכם">
         <div className="lp-plans-open reveal">
           <button type="button" className="lp-btn primary lp-btn-xl" aria-expanded={plansOpen} aria-controls="plans-grid" onClick={() => setPlansOpen((o) => !o)}>
             {/* both labels share one cell, so the button keeps the width of the longer one */}
