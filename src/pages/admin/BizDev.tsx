@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
+import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, dueStyle, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null }
@@ -182,7 +183,12 @@ export default function BizDev() {
     await load()
   }
 
-  const shown = rows.filter((r) => (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => priorityScore(b) - priorityScore(a))
+  const dueRows = rows.filter((r) => dueState(r.follow_up_on, r.status))
+  useEffect(() => {
+    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { name: r.name, phone: r.phone, followUpOn: r.follow_up_on as string, nextStep: f.next_step } }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueRows.map((r) => `${r.id}${r.follow_up_on}`).join(',')])
+  const shown = rows.filter((r) => (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => dueRank(a.follow_up_on, a.status) - dueRank(b.follow_up_on, b.status) || (dueRank(a.follow_up_on, a.status) < 2 ? (a.follow_up_on ?? '').localeCompare(b.follow_up_on ?? '') : priorityScore(b) - priorityScore(a)))
 
   return (
     <>
@@ -201,6 +207,11 @@ export default function BizDev() {
         </form>
       </Card>
 
+      {dueRows.length > 0 && (
+        <div role="alert" style={{ background: '#d92d20', color: '#fff', fontWeight: 700, borderRadius: 12, padding: '10px 16px' }}>
+          🔴 {dueRows.length} מעקבים להיום או שעברו — הם ראשונים ברשימה, מסומנים באדום. נוצרה גם משימה ב"משימות לטיפול".
+        </div>
+      )}
       <div className="lead-bar">
         <Button variant="secondary" icon="plus" disabled={seeding} onClick={() => void seedAll()}>{seeding ? 'טוען…' : `טעינת רשימות קיימות (${BIZ_SEEDS.length})`}</Button>
         {seedMsg && <span className="card-meta" role="status">{seedMsg}</span>}
@@ -287,7 +298,7 @@ function FieldGrid({ f, onChange, onBlurSave }: {
         <label className="card-meta">מה הצעד הבא
           <input className="input" placeholder="מה הצעד הבא ומתי" aria-label="צעד הבא" value={f.next_step} onChange={set('next_step')} /></label>
         <label className="card-meta">תאריך מעקב
-          <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" value={f.follow_up_on} onChange={set('follow_up_on')} /></label>
+          <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" style={dueState(f.follow_up_on, f.status) ? dueInputStyle : undefined} value={f.follow_up_on} onChange={set('follow_up_on')} /></label>
       </div>
     </div>
   )
@@ -310,6 +321,7 @@ function BizCard({ row, onSave, onDelete }: {
     setState(await onSave(row.id, next) ? 'saved' : 'idle')
   }
 
+  const due = dueState(f.follow_up_on, f.status)
   const reason = f.extras.result || f.extras.objection
   if (f.status === 'not_relevant' && !expanded) {
     return (
@@ -327,10 +339,11 @@ function BizCard({ row, onSave, onDelete }: {
     )
   }
   return (
-    <article className={`lead ${f.status}`}>
+    <article className={`lead ${f.status}`} style={due ? dueStyle : undefined}>
       <div className="lead-top">
         <div className="lead-id">
           <strong>{f.name}</strong>
+          {due && <span style={duePillStyle}>{dueLabel(due)}{f.follow_up_on ? ` · ${f.follow_up_on}` : ''}</span>}
           {f.extras.contact_person && <span className="card-meta">{f.extras.contact_person}</span>}
           {f.phone && <Ltr>{f.phone}</Ltr>}
           {f.email && <Ltr>{f.email}</Ltr>}
@@ -343,6 +356,7 @@ function BizCard({ row, onSave, onDelete }: {
           </select>
           {f.phone && <a className="icon-btn" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${f.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
           {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${f.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
+          {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
           {f.extras.website && <a className="icon-btn" href={f.extras.website.startsWith('http') ? f.extras.website : `https://${f.extras.website}`} target="_blank" rel="noreferrer" aria-label={`אתר של ${f.name}`} title="אתר"><Icon name="home" size={18} /></a>}
           {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setExpanded(false) }}>צמצום</Button>}
           <Button size="sm" variant={open ? 'primary' : 'secondary'} onClick={() => setOpen((v) => !v)}>{open ? 'סגירת עריכה' : 'עריכה ופרטי שיחה'}</Button>
