@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
-import { BIZ_SEEDS } from '../../data/bizSeeds'
+import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 type Row = { id: string; name: string; phone: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null }
@@ -25,6 +25,8 @@ export default function BizDev() {
   const [setupNeeded, setSetupNeeded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [prio, setPrio] = useState<'all' | Priority>('all')
+  const [callView, setCallView] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({ name: '', area: '', contact_date: today(), phone: '', audience: '', notes: '', next_step: '', org_type: 'מפנה', status: 'new' as Status, follow_up_on: '' })
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -82,9 +84,9 @@ export default function BizDev() {
     const fresh = BIZ_SEEDS.filter((x) => !existing.has(x.name.replace(/[^0-9a-zא-ת]/gi, '').toLowerCase()))
     let added = 0
     for (let i = 0; i < fresh.length; i += 50) {
-      const batch = fresh.slice(i, i + 50).map((x) => setupNeeded
-        ? { name: x.name, phone: x.phone, status: 'new', kind: 'partner', notes: `${x.notes}\nאזור: ${x.area}\nקהל יעד: ${x.audience}\nסוג: ${x.org_type}\nצעד הבא: יצירת קשר ראשוני` }
-        : { name: x.name, phone: x.phone, status: 'new', kind: 'partner', notes: x.notes, area: x.area || null, audience: x.audience || null, org_type: x.org_type, next_step: 'יצירת קשר ראשוני' })
+      const batch = fresh.slice(i, i + 50).map((x) => { const danny = x.name.includes('דני שטיינמץ'); const st = danny ? 'talked' : 'new'; const nxt = danny ? 'לקדם פיתוח עסקי ל-FC, כפי שסוכם בפגישה 20.12' : 'יצירת קשר ראשוני'; return setupNeeded
+        ? { name: x.name, phone: x.phone, status: st, kind: 'partner', notes: `${x.notes}\nעדיפות: ${PRIORITY_LABEL[priorityOf(x)]}\nאזור: ${x.area}\nקהל יעד: ${x.audience}\nסוג: ${x.org_type}\nצעד הבא: ${nxt}` }
+        : { name: x.name, phone: x.phone, status: st, kind: 'partner', notes: x.notes, area: x.area || null, audience: x.audience || null, org_type: x.org_type, next_step: nxt } })
       const { error: e, count } = await supabase.from('leads').insert(batch, { count: 'exact' })
       if (e) { setError(`נטענו ${added} ואז נעצרנו: ${e.message}`); break }
       added += count ?? batch.length
@@ -94,7 +96,7 @@ export default function BizDev() {
     await load()
   }
 
-  const shown = rows.filter((r) => !q.trim() || `${r.name} ${r.phone ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
+  const shown = rows.filter((r) => (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => priorityScore(b) - priorityScore(a))
 
   return (
     <>
@@ -128,8 +130,28 @@ export default function BizDev() {
       </div>
       <div className="lead-bar">
         <input className="search" placeholder="חיפוש לפי שם, טלפון, אזור או תוכן" aria-label="חיפוש פיתוח עסקי" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="input" aria-label="סינון לפי עדיפות" value={prio} onChange={(e) => setPrio(e.target.value as 'all' | Priority)} style={{ maxWidth: 160 }}>
+          <option value="all">כל העדיפויות</option><option value="high">עדיפות גבוהה</option><option value="medium">עדיפות בינונית</option><option value="low">עדיפות נמוכה</option>
+        </select>
+        <Button variant={callView ? 'primary' : 'secondary'} onClick={() => setCallView((v) => !v)}>סדר שיחות למחר</Button>
       </div>
 
+      {callView && (
+        <Card flush>
+          <CardHead title="סדר שיחות למחר, 21.12, 09:00–16:00"><span className="card-meta">30 ראשונים לפי סיכוי. דני שטיינמץ כבר נפגש, לא בתור השיחות.</span></CardHead>
+          <div style={{ padding: '10px 18px', display: 'grid', gap: 14 }}>
+            {CALL_BLOCKS.map((b) => (
+              <div key={b.time}>
+                <strong>{b.time} · {b.title}</strong>
+                <ol style={{ margin: '6px 0 0', paddingInlineStart: 22, display: 'grid', gap: 4 }}>
+                  {b.names.map((name) => { const seed = BIZ_SEEDS.find((x) => x.name === name); const row = rows.find((r) => r.name === name); const phone = row?.phone ?? seed?.phone; return (
+                    <li key={name}>{name}{phone ? <> · <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Ltr>{phone}</Ltr></a></> : ' · דרך האתר/מייל בהערות'}{row?.status && row.status !== 'new' ? ` · ${STATUSES.find((x) => x.value === row.status)?.label}` : ''}</li>) })}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       {loading ? <p className="muted" role="status">טוענת…</p>
         : shown.length === 0 ? <Empty text="עוד אין רשומות פיתוח עסקי. מוסיפים את הראשונה בטופס למעלה." />
         : (
@@ -150,7 +172,7 @@ function BizCard({ row, setupNeeded, onPatch, onDelete }: { row: Row; setupNeede
         <div className="lead-id">
           <strong>{row.name}</strong>
           {row.phone && <Ltr>{row.phone}</Ltr>}
-          <span className="card-meta">{[row.org_type, row.area, row.contact_date && `שיחה: ${row.contact_date}`, row.audience && `קהל: ${row.audience}`].filter(Boolean).join(' · ')}</span>
+          <span className="card-meta">{[`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, row.org_type, row.area, row.contact_date && `שיחה: ${row.contact_date}`, row.audience && `קהל: ${row.audience}`].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="lead-actions">
           <select className="input lead-status" aria-label={`סטטוס של ${row.name}`} value={row.status} onChange={(e) => onPatch(row.id, { status: e.target.value })}>
