@@ -107,6 +107,8 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
   const [extras, setExtras] = useState<Extras>(lead.extras)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [confirming, setConfirming] = useState(false)
+  // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
+  const [expanded, setExpanded] = useState(lead.status !== 'not_relevant')
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dirty = useRef(false)
   const latest = useRef(notes)
@@ -130,6 +132,21 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
 
   const summary = EXTRA.filter((f) => extras[f.key].trim()).map((f) => `${f.label}: ${extras[f.key].trim()}`)
   const wa = waNumber(lead.phone)
+  if (lead.status === 'not_relevant' && !expanded) {
+    return (
+      <article className="lead not_relevant" style={{ padding: '8px 18px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 14px' }}>
+          <strong>{lead.name}</strong>
+          {lead.phone && <Ltr>{lead.phone}</Ltr>}
+          <span className="card-meta">לא רלוונטי</span>
+          {lead.lostReason && <span className="card-meta" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 420 }}>{lead.lostReason}</span>}
+          <span style={{ marginInlineStart: 'auto' }}>
+            <Button size="sm" variant="secondary" onClick={() => setExpanded(true)}>פתיחה</Button>
+          </span>
+        </div>
+      </article>
+    )
+  }
   return (
     <article className={`lead ${lead.status}`}>
       <div className="lead-top">
@@ -151,6 +168,7 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
           </select>
           {lead.phone && <a className="icon-btn" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${lead.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
           {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${lead.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
+          {lead.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => setExpanded(false)}>צמצום</Button>}
           {confirming ? (
             <span className="lead-confirm">
               <Button size="sm" variant="danger" onClick={() => onDelete(lead.id)}>מחיקה</Button>
