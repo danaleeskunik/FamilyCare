@@ -26,6 +26,7 @@ import Landing from './pages/Landing'
 import Policy from './pages/Policy'
 import Accessibility from './pages/Accessibility'
 import Leads from './pages/admin/Leads'
+import BizDev from './pages/admin/BizDev'
 import Team from './pages/admin/Team'
 import Materials from './pages/admin/Materials'
 import Questionnaire from './pages/admin/Questionnaire'
@@ -89,6 +90,7 @@ export default function App() {
         <Route path="schedule" element={<RequireSection section="schedule"><Schedule /></RequireSection>} />
         <Route path="planning" element={<RequireSection section="planning"><Planning /></RequireSection>} />
         <Route path="leads" element={<RequireSection section="leads"><Leads /></RequireSection>} />
+        <Route path="bizdev" element={<RequireSection section="leads"><BizDev /></RequireSection>} />
         <Route path="finance" element={<RequireSection section="finance"><Finance /></RequireSection>} />
         <Route path="calendar" element={<RequireSection section="board"><Calendar /></RequireSection>} />
         <Route path="receipts" element={<RequireSection section="finance"><Receipts /></RequireSection>} />
