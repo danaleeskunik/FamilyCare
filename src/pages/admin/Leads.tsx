@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { channelOf } from '../../lib/source'
 import { useStore } from '../../store/AppStore'
 import { useAuth } from '../../store/AuthStore'
+import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, dueStyle, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 type Kind = 'client' | 'partner'
@@ -130,6 +131,7 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
     timer.current = setTimeout(() => void flush(), 900)
   }
 
+  const due = dueState(lead.followUpOn, lead.status)
   const summary = EXTRA.filter((f) => extras[f.key].trim()).map((f) => `${f.label}: ${extras[f.key].trim()}`)
   const wa = waNumber(lead.phone)
   if (lead.status === 'not_relevant' && !expanded) {
@@ -148,10 +150,11 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
     )
   }
   return (
-    <article className={`lead ${lead.status}`}>
+    <article className={`lead ${lead.status}`} style={due ? dueStyle : undefined}>
       <div className="lead-top">
         <div className="lead-id">
           <strong>{lead.name}</strong>
+          {due && <span style={duePillStyle}>{dueLabel(due)}{lead.followUpOn ? ` · ${lead.followUpOn}` : ''}</span>}
           {extras.contact_name && <span className="card-meta">פונה: {extras.contact_name}{extras.contact_relation ? ` (${extras.contact_relation})` : ''}</span>}
           {extras.area && <span className="card-meta">{extras.area}</span>}
           {lead.phone && <Ltr>{lead.phone}</Ltr>}
@@ -168,6 +171,7 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
           </select>
           {lead.phone && <a className="icon-btn" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${lead.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
           {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${lead.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
+          {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'לקוח חדש', name: lead.name, phone: lead.phone, followUpOn: lead.followUpOn, nextStep: extras.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
           {lead.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => setExpanded(false)}>צמצום</Button>}
           {confirming ? (
             <span className="lead-confirm">
@@ -193,7 +197,7 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
         </div>
       </div>
       <label className="lead-extra"><span>תאריך מעקב</span>
-        <input className="input" type="date" dir="ltr" value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
+        <input className="input" type="date" dir="ltr" style={due ? dueInputStyle : undefined} value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
       </label>
       {lead.status === 'not_relevant' && (
         <label className="lead-extra"><span>מה הסיבה?</span>
@@ -349,7 +353,12 @@ export default function Leads() {
     return [...m.entries()].sort((a, b) => b[1].month - a[1].month || b[1].total - a[1].total)
   }, [ofKind])
 
-  const shown = ofKind.filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const dueLeads = ofKind.filter((l) => dueState(l.followUpOn, l.status))
+  useEffect(() => {
+    void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(',')])
+  const shown = [...ofKind].sort((a, b) => dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
 
   if (setupNeeded) {
     return (
@@ -413,6 +422,11 @@ export default function Leads() {
         </Card>
       )}
 
+      {dueLeads.length > 0 && (
+        <div role="alert" style={{ background: '#d92d20', color: '#fff', fontWeight: 700, borderRadius: 12, padding: '10px 16px' }}>
+          🔴 {dueLeads.length} מעקבים להיום או שעברו — הם ראשונים ברשימה, מסומנים באדום. נוצרה גם משימה ב"משימות לטיפול".
+        </div>
+      )}
       <div className="lead-bar">
         <input className="search" placeholder="חיפוש לפי שם, טלפון, עיר או הערות" aria-label="חיפוש לקוחות חדשים" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="lead-chips" role="group" aria-label="סינון לפי סטטוס">
