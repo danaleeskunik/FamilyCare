@@ -298,6 +298,8 @@ function BizCard({ row, onSave, onDelete }: {
 }) {
   const [f, setF] = useState<Fields>(() => fieldsOf(row))
   const [open, setOpen] = useState(false)
+  // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
+  const [expanded, setExpanded] = useState(row.status !== 'not_relevant')
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const wa = waNumber(f.phone || null)
@@ -308,6 +310,22 @@ function BizCard({ row, onSave, onDelete }: {
     setState(await onSave(row.id, next) ? 'saved' : 'idle')
   }
 
+  const reason = f.extras.result || f.extras.objection
+  if (f.status === 'not_relevant' && !expanded) {
+    return (
+      <article className="lead not_relevant" style={{ padding: '8px 18px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 14px' }}>
+          <strong>{f.name}</strong>
+          {f.phone && <Ltr>{f.phone}</Ltr>}
+          <span className="card-meta">לא רלוונטי</span>
+          {reason && <span className="card-meta" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 420 }}>{reason}</span>}
+          <span style={{ marginInlineStart: 'auto' }}>
+            <Button size="sm" variant="secondary" onClick={() => setExpanded(true)}>פתיחה</Button>
+          </span>
+        </div>
+      </article>
+    )
+  }
   return (
     <article className={`lead ${f.status}`}>
       <div className="lead-top">
@@ -326,6 +344,7 @@ function BizCard({ row, onSave, onDelete }: {
           {f.phone && <a className="icon-btn" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${f.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
           {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${f.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
           {f.extras.website && <a className="icon-btn" href={f.extras.website.startsWith('http') ? f.extras.website : `https://${f.extras.website}`} target="_blank" rel="noreferrer" aria-label={`אתר של ${f.name}`} title="אתר"><Icon name="home" size={18} /></a>}
+          {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setExpanded(false) }}>צמצום</Button>}
           <Button size="sm" variant={open ? 'primary' : 'secondary'} onClick={() => setOpen((v) => !v)}>{open ? 'סגירת עריכה' : 'עריכה ופרטי שיחה'}</Button>
           {confirming ? (
             <span className="lead-confirm">
