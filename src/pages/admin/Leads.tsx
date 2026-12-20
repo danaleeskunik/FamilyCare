@@ -7,7 +7,30 @@ import { useAuth } from '../../store/AuthStore'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 type Kind = 'client' | 'partner'
-type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string }
+
+/** Opening-call fields. Names match the new-client form / intake questionnaire where possible,
+ *  so opening a client file prefills instead of re-typing (see openClient below). */
+const EXTRA = [
+  { key: 'contact_name', label: 'שם הפונה', ph: 'מי פנה אלינו' },
+  { key: 'contact_relation', label: 'קרבה להורה', ph: 'בן / בת / בן זוג / אחר' },
+  { key: 'area', label: 'מקום מגורים / עיר', ph: 'עיר ושכונה' },
+  { key: 'language', label: 'שפה', ph: 'עברית / רוסית / אנגלית…' },
+  { key: 'mobility', label: 'מוגבלויות / ניידות', ph: 'הולך לבד / מקל / הליכון / מדרגות' },
+  { key: 'senses_memory', label: 'שמיעה / ראייה / זיכרון', ph: 'ברמה כללית בלבד' },
+  { key: 'why_now', label: 'מה השתנה / למה פנו עכשיו', ph: 'מה גרם לפנייה דווקא עכשיו' },
+  { key: 'needs', label: 'מה צריך מהמלווה', ph: 'חברה, קניות, ליווי לרופא, סדר בבית…' },
+  { key: 'frequency', label: 'תדירות רצויה', ph: 'כמה ביקורים בשבוע, אורך, ימים' },
+  { key: 'parent_consents', label: 'ההורה יודע ומסכים?', ph: 'יודע ומסכים / יודע, מהסס / עוד לא יודע' },
+  { key: 'payer', label: 'מי משלם', ph: 'הבן / הבת / ההורה / מתחלקים' },
+  { key: 'plan_fit', label: 'תקציב / מסלול מתאים', ph: 'הכרות ₪1,000 / Business / Platinum…' },
+  { key: 'start_when', label: 'מתי להתחיל', ph: 'מיד / תאריך / אחרי אירוע' },
+  { key: 'next_step', label: 'מה הצעד הבא', ph: 'ראיון בבית, שליחת הצעה…' },
+] as const
+type ExtraKey = (typeof EXTRA)[number]['key']
+type Extras = Record<ExtraKey, string>
+const emptyExtras = (): Extras => Object.fromEntries(EXTRA.map((f) => [f.key, ''])) as Extras
+
+type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string; extras: Extras }
 type Patch = Partial<{ status: Status; follow_up_on: string | null; lost_reason: string | null }>
 
 const STATUSES: { value: Status; label: string }[] = [
@@ -18,8 +41,13 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
 
-type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; lost_reason?: string | null }
-const fromRow = (r: Row): Lead => ({ id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: r.notes, createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null, heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '' })
+type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; lost_reason?: string | null } & Partial<Record<ExtraKey, string | null>>
+const fromRow = (r: Row): Lead => ({
+  id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: r.notes,
+  createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null,
+  heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '',
+  extras: Object.fromEntries(EXTRA.map((f) => [f.key, r[f.key] ?? ''])) as Extras,
+})
 
 /** Israeli mobile/landline → international digits for wa.me; null if there is no usable number. */
 function waNumber(phone: string | null): string | null {
@@ -41,10 +69,26 @@ function ago(iso: string): string {
 
 const isMissingTable = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /schema cache|does not exist/i.test(e.message ?? ''))
 
-function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onDelete }: {
-  lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onNotes: (id: string, text: string) => Promise<void>; onDelete: (id: string) => void
+const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
+
+function ExtraFields({ values, onChange }: { values: Extras; onChange: (k: ExtraKey, v: string) => void }) {
+  return (
+    <div style={grid}>
+      {EXTRA.map((f) => (
+        <label key={f.key} className="card-meta">{f.label}
+          <input className="input" placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onDelete }: {
+  lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null
+  onNotes: (id: string, text: string) => Promise<void>; onExtras: (id: string, x: Extras) => Promise<void>; onDelete: (id: string) => void
 }) {
   const [notes, setNotes] = useState(lead.notes)
+  const [extras, setExtras] = useState<Extras>(lead.extras)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [confirming, setConfirming] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -68,12 +112,15 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onDelete }: {
     timer.current = setTimeout(() => void flush(), 900)
   }
 
+  const summary = EXTRA.filter((f) => extras[f.key].trim()).map((f) => `${f.label}: ${extras[f.key].trim()}`)
   const wa = waNumber(lead.phone)
   return (
     <article className={`lead ${lead.status}`}>
       <div className="lead-top">
         <div className="lead-id">
           <strong>{lead.name}</strong>
+          {extras.contact_name && <span className="card-meta">פונה: {extras.contact_name}{extras.contact_relation ? ` (${extras.contact_relation})` : ''}</span>}
+          {extras.area && <span className="card-meta">{extras.area}</span>}
           {lead.phone && <Ltr>{lead.phone}</Ltr>}
           {lead.email && <Ltr>{lead.email}</Ltr>}
           {lead.source === 'landing' && <span className="card-meta">מהאתר · {channelOf(lead)}{lead.utmCampaign ? ` (${lead.utmCampaign})` : ''}{lead.utmSource && lead.heardFrom ? ` · סיפרו: ${lead.heardFrom}` : ''}</span>}
@@ -82,7 +129,7 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onDelete }: {
           <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => {
             const status = e.target.value as Status
             onUpdate(lead.id, { status })
-            if (status === 'joined') onOpenClient?.(lead)
+            if (status === 'joined') onOpenClient?.({ ...lead, extras })
           }}>
             {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
@@ -98,20 +145,25 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onDelete }: {
           )}
         </div>
       </div>
-      {lead.status === 'scheduled' && (
-        <label className="lead-extra"><span>מתי קבענו לדבר?</span>
-          <input className="input" type="date" dir="ltr" value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
-        </label>
-      )}
+      {summary.length > 0 && <div className="card-meta">{summary.join(' · ')}</div>}
+      <details>
+        <summary className="card-meta" style={{ cursor: 'pointer' }}>פרטי שיחת פתיחה</summary>
+        <div style={{ paddingTop: 10 }} onBlur={() => void onExtras(lead.id, extras)}>
+          <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+        </div>
+      </details>
+      <label className="lead-extra"><span>תאריך מעקב</span>
+        <input className="input" type="date" dir="ltr" value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
+      </label>
       {lead.status === 'not_relevant' && (
         <label className="lead-extra"><span>מה הסיבה?</span>
           <input className="input" maxLength={300} defaultValue={lead.lostReason} onBlur={(e) => { const v = e.target.value.trim(); if (v !== lead.lostReason) onUpdate(lead.id, { lost_reason: v || null }) }} />
         </label>
       )}
       {lead.status === 'joined' && (onOpenClient
-        ? <div><Button size="sm" variant="secondary" icon="plus" onClick={() => onOpenClient(lead)}>פתיחת תיק לקוח</Button></div>
+        ? <div><Button size="sm" variant="secondary" icon="plus" onClick={() => onOpenClient({ ...lead, extras })}>פתיחת תיק לקוח</Button></div>
         : <div className="card-meta">את תיק הלקוח פותחים המנהלים.</div>)}
-      <textarea className="input lead-notes" rows={2} placeholder="הערות: מה דובר, מה הצעד הבא" aria-label={`הערות על ${lead.name}`} value={notes} onChange={(e) => change(e.target.value)} onBlur={() => void flush()} />
+      <textarea className="input lead-notes" rows={2} placeholder="תוכן השיחה: מה דובר, מה חשוב לזכור" aria-label={`תוכן שיחה עם ${lead.name}`} value={notes} onChange={(e) => change(e.target.value)} onBlur={() => void flush()} />
       <div className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר' : ago(lead.updatedAt)}</div>
     </article>
   )
@@ -123,11 +175,16 @@ export default function Leads() {
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [setupNeeded, setSetupNeeded] = useState(false)
+  const [colsMissing, setColsMissing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | Status>('all')
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [status, setStatus] = useState<Status>('new')
+  const [followUp, setFollowUp] = useState('')
+  const [notes, setNotes] = useState('')
+  const [extras, setExtras] = useState<Extras>(emptyExtras)
   const [adding, setAdding] = useState(false)
 
   useEffect(() => {
@@ -136,20 +193,39 @@ export default function Leads() {
       const { data, error: e } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
       if (!alive) return
       if (e) { if (isMissingTable(e)) setSetupNeeded(true); else setError('לא הצלחנו לטעון את הלידים. אפשר לרענן ולנסות שוב.') }
-      else setLeads((data as Row[]).map(fromRow))
+      else {
+        const list = (data ?? []) as Row[]
+        setLeads(list.map(fromRow))
+        // Opening-call columns (migration 0050) may not exist yet; then extras are packed into notes.
+        if (list.length > 0 && !('contact_name' in list[0])) setColsMissing(true)
+        if (list.length === 0) {
+          const probe = await supabase.from('leads').select('contact_name').limit(1)
+          if (probe.error) setColsMissing(true)
+        }
+      }
       setLoading(false)
     })()
     return () => { alive = false }
   }, [])
 
+  const packNotes = (x: Extras, base: string) =>
+    [base, ...EXTRA.filter((f) => x[f.key].trim()).map((f) => `${f.label}: ${x[f.key].trim()}`)].filter(Boolean).join('\n')
+
   const add = async (ev: React.FormEvent) => {
     ev.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || !phone.trim()) return
     setAdding(true); setError(null)
-    const { data, error: e } = await supabase.from('leads').insert({ name: name.trim(), phone: phone.trim() || null, kind: 'client' }).select('*').single()
+    const base = { name: name.trim(), phone: phone.trim(), kind: 'client', status, follow_up_on: followUp || null }
+    const payload = colsMissing
+      ? { ...base, notes: packNotes(extras, notes.trim()) }
+      : { ...base, notes: notes.trim(), ...Object.fromEntries(EXTRA.map((f) => [f.key, extras[f.key].trim() || null])) }
+    const { data, error: e } = await supabase.from('leads').insert(payload).select('*').single()
     setAdding(false)
-    if (e || !data) { setError('לא הצלחנו להוסיף את הליד. אפשר לנסות שוב.'); return }
-    setLeads((cur) => [fromRow(data as Row), ...cur]); setName(''); setPhone('')
+    if (e || !data) { setError('לא הצלחנו להוסיף. אפשר לנסות שוב.'); return }
+    const lead = fromRow(data as Row)
+    if (colsMissing) lead.extras = extras
+    setLeads((cur) => [lead, ...cur])
+    setName(''); setPhone(''); setNotes(''); setExtras(emptyExtras()); setStatus('new'); setFollowUp('')
   }
 
   const update = useCallback(async (id: string, p: Patch) => {
@@ -161,22 +237,44 @@ export default function Leads() {
       updatedAt: new Date().toISOString(),
     } : l)))
     const { error: e } = await supabase.from('leads').update(p).eq('id', id)
-    if (e) { setLeads(prev); setError('לא הצלחנו לעדכן את הליד. בדקי שהרצת את 0048.') }
+    if (e) { setLeads(prev); setError('לא הצלחנו לעדכן. אפשר לנסות שוב.') }
   }, [leads])
 
-  const openClient = useCallback((l: Lead) => openForm('client', { orderer: l.name, ordererPhone: l.phone ?? '' }), [openForm])
+  /** Prefill the new-client form + intake questionnaire from the opening call, so nothing is typed twice. */
+  const openClient = useCallback((l: Lead) => {
+    const x = l.extras
+    const plan = /top/i.test(x.plan_fit) ? 'top_platinum' : /platinum|פלטינום/i.test(x.plan_fit) ? 'platinum' : /business|ביזנס/i.test(x.plan_fit) ? 'basic' : /הכרות|היכרות|intro|1,?000/.test(x.plan_fit) ? 'intro' : ''
+    const intake = {
+      orderer_phone: l.phone ?? '', orderer_relation: x.contact_relation, why_now: x.why_now,
+      knows_about_us: x.parent_consents, visits_week: x.frequency, mobility: x.mobility,
+      sum_plan: x.plan_fit, meet_parent: x.start_when,
+      typical_week: [x.needs && `מה צריך מהמלווה: ${x.needs}`, x.language && `שפה: ${x.language}`, x.senses_memory && `שמיעה/ראייה/זיכרון: ${x.senses_memory}`, x.payer && `מי משלם: ${x.payer}`, l.notes].filter(Boolean).join('\n'),
+    }
+    openForm('client', {
+      orderer: x.contact_name || l.name, ordererPhone: l.phone ?? '', clientName: l.name,
+      address: x.area, mobilityNotes: x.mobility, cognitiveNotes: x.senses_memory, planId: plan,
+      intake: JSON.stringify(intake),
+    })
+  }, [openForm])
 
   const saveNotes = useCallback(async (id: string, text: string) => {
     const { error: e } = await supabase.from('leads').update({ notes: text }).eq('id', id)
-    if (e) setError('לא הצלחנו לשמור את ההערה.')
+    if (e) setError('לא הצלחנו לשמור את תוכן השיחה.')
     else setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, notes: text, updatedAt: new Date().toISOString() } : l)))
   }, [])
+
+  const saveExtras = useCallback(async (id: string, x: Extras) => {
+    setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, extras: x, updatedAt: new Date().toISOString() } : l)))
+    if (colsMissing) return // kept on screen; packed into notes on next save after the system update
+    const { error: e } = await supabase.from('leads').update(Object.fromEntries(EXTRA.map((f) => [f.key, x[f.key].trim() || null]))).eq('id', id)
+    if (e) setError('לא הצלחנו לשמור את פרטי השיחה.')
+  }, [colsMissing])
 
   const remove = useCallback(async (id: string) => {
     const prev = leads
     setLeads((cur) => cur.filter((l) => l.id !== id))
     const { error: e } = await supabase.from('leads').delete().eq('id', id)
-    if (e) { setLeads(prev); setError('לא הצלחנו למחוק את הליד.') }
+    if (e) { setLeads(prev); setError('לא הצלחנו למחוק.') }
   }, [leads])
 
   const ofKind = useMemo(() => leads.filter((l) => l.kind === 'client'), [leads])
@@ -186,7 +284,6 @@ export default function Leads() {
     return c
   }, [ofKind])
 
-  // Which channels bring inquiries: how many in the last 30 days and in total, and how many of them joined.
   const channels = useMemo(() => {
     const since = Date.now() - 30 * 24 * 3600 * 1000
     const m = new Map<string, { month: number; total: number; joined: number }>()
@@ -201,26 +298,52 @@ export default function Leads() {
     return [...m.entries()].sort((a, b) => b[1].month - a[1].month || b[1].total - a[1].total)
   }, [ofKind])
 
-  const shown = ofKind.filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const shown = ofKind.filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
 
   if (setupNeeded) {
     return (
-      <Callout tone="warning" title="צריך להקים את טבלת הלידים">
-        הטבלה עוד לא קיימת במסד הנתונים. מריצים פעם אחת ב-SQL Editor של Supabase את הקובץ <Ltr>supabase/upgrade_0013_leads.sql</Ltr>, ואז מרעננים את העמוד.
+      <Callout tone="warning" title="הערה">
+        רשימת הלקוחות החדשים עוד לא מוכנה במערכת. צריך עדכון מערכת קצר, ואז מרעננים את העמוד.
       </Callout>
     )
   }
 
   return (
     <>
+      {colsMissing && (
+        <Callout tone="warning" title="הערה">
+          <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר.</p>
+        </Callout>
+      )}
       <Card flush>
         <CardHead title="לקוחות חדשים">
-          <span className="card-meta">משפחות ואנשים שאנחנו בקשר איתם לפני ההצטרפות</span>
+          <span className="card-meta">שיחת פתיחה עם משפחה. רק שם ההורה וטלפון חובה, השאר לפי מה שעולה בשיחה.</span>
         </CardHead>
-        <form className="lead-add" onSubmit={add}>
-          <input className="input" placeholder="שם" aria-label="שם" value={name} onChange={(e) => setName(e.target.value)} required />
-          <input className="input" placeholder="טלפון" aria-label="טלפון" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <Button type="submit" icon="plus" disabled={adding || !name.trim()}>הוספה</Button>
+        <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 18px' }}>
+          <div style={grid}>
+            <label className="card-meta">שם ההורה *
+              <input className="input" placeholder="שם ההורה" aria-label="שם ההורה" value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+            <label className="card-meta">טלפון *
+              <input className="input" placeholder="טלפון" aria-label="טלפון" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            </label>
+            <label className="card-meta">סטטוס
+              <select className="input" aria-label="סטטוס" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className="card-meta">תאריך מעקב
+              <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+            </label>
+          </div>
+          <details>
+            <summary className="card-meta" style={{ cursor: 'pointer' }}>פרטי שיחת פתיחה</summary>
+            <div style={{ paddingTop: 10 }}>
+              <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+            </div>
+          </details>
+          <textarea className="input" rows={2} placeholder="תוכן השיחה: מה דובר, מה חשוב לזכור" aria-label="תוכן השיחה" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <div><Button type="submit" icon="plus" disabled={adding || !name.trim() || !phone.trim()}>הוספה</Button></div>
         </form>
       </Card>
 
@@ -233,7 +356,7 @@ export default function Leads() {
             <table>
               <thead><tr><th>ערוץ</th><th>30 הימים האחרונים</th><th>סה"כ</th><th>הצטרפו</th></tr></thead>
               <tbody>
-                {channels.map(([name, c]) => <tr key={name}><td className="name">{name}</td><td className="num">{c.month}</td><td className="num">{c.total}</td><td className="num">{c.joined}</td></tr>)}
+                {channels.map(([n, c]) => <tr key={n}><td className="name">{n}</td><td className="num">{c.month}</td><td className="num">{c.total}</td><td className="num">{c.joined}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -241,7 +364,7 @@ export default function Leads() {
       )}
 
       <div className="lead-bar">
-        <input className="search" placeholder="חיפוש לפי שם, טלפון או הערות" aria-label="חיפוש לידים" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" placeholder="חיפוש לפי שם, טלפון, עיר או הערות" aria-label="חיפוש לקוחות חדשים" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="lead-chips" role="group" aria-label="סינון לפי סטטוס">
           <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>הכול {counts.all}</button>
           {STATUSES.map((s) => (
@@ -252,7 +375,7 @@ export default function Leads() {
 
       {loading ? <p className="muted" role="status">טוענת…</p>
         : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. מוסיפים את הראשונה למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
-        : <div className="lead-list">{shown.map((l) => <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onDelete={remove} />)}</div>}
+        : <div className="lead-list">{shown.map((l) => <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onExtras={saveExtras} onDelete={remove} />)}</div>}
     </>
   )
 }
