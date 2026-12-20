@@ -117,7 +117,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-ico { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 16px; background: var(--tint); color: var(--brand-link); }
 .lp-ico.on-dark { background: rgba(43, 196, 188, .16); color: var(--brand-bright); }
 
-.lp-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--lp-gap); counter-reset: s; position: relative; }
+.lp-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--lp-gap); counter-reset: s; position: relative; }
 .lp-steps li { position: relative; padding-top: 4px; }
 .lp-step-n { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--brand-header); color: #fff; font: 500 20px/1 var(--font-num); box-shadow: 0 0 0 8px var(--tint); }
 .lp-steps h3 { margin-top: 20px; }
