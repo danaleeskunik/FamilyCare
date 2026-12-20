@@ -284,7 +284,7 @@ export default function Landing() {
               <ul>
                 <li><Ico name="check" size={18} /> <strong>{p.meetings} פגישות בחודש</strong></li>
                 <li><Ico name="check" size={18} /> <strong>משך פגישה: {p.hours} שעות</strong></li>
-                <li><Ico name="check" size={18} /> זמינים לשיחה 24/7</li>
+                <li><Ico name="check" size={18} /> זמינים לשיחה כשצריך</li>
                 {p.calendar && <li><Ico name="check" size={18} /> {p.calendar}</li>}
                 {p.perk && <li><Ico name="check" size={18} /> {p.perk}</li>}
                 {PLAN_SHARED.map((f) => (<li key={f}><Ico name="check" size={18} /> {f}</li>))}
