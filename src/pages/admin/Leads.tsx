@@ -8,9 +8,7 @@ import { useAuth } from '../../store/AuthStore'
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 type Kind = 'client' | 'partner'
 type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string }
-type Patch = Partial<{ status: Status; kind: Kind; follow_up_on: string | null; lost_reason: string | null }>
-
-const KINDS: { value: Kind; label: string }[] = [{ value: 'client', label: 'לקוחות' }, { value: 'partner', label: 'לידים' }]
+type Patch = Partial<{ status: Status; follow_up_on: string | null; lost_reason: string | null }>
 
 const STATUSES: { value: Status; label: string }[] = [
   { value: 'new', label: 'חדש' },
@@ -88,9 +86,6 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onDelete }: {
           }}>
             {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
-          <select className="input lead-status" aria-label={`סוג של ${lead.name}`} value={lead.kind} onChange={(e) => onUpdate(lead.id, { kind: e.target.value as Kind })}>
-            {KINDS.map((k) => <option key={k.value} value={k.value}>ב{k.label}</option>)}
-          </select>
           {lead.phone && <a className="icon-btn" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${lead.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
           {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${lead.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
           {confirming ? (
@@ -125,7 +120,6 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onDelete }: {
 export default function Leads() {
   const { openForm } = useStore()
   const { role } = useAuth()
-  const [kind, setKind] = useState<Kind>('client')
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [setupNeeded, setSetupNeeded] = useState(false)
@@ -152,7 +146,7 @@ export default function Leads() {
     ev.preventDefault()
     if (!name.trim()) return
     setAdding(true); setError(null)
-    const { data, error: e } = await supabase.from('leads').insert({ name: name.trim(), phone: phone.trim() || null, ...(kind === 'partner' ? { kind } : {}) }).select('*').single()
+    const { data, error: e } = await supabase.from('leads').insert({ name: name.trim(), phone: phone.trim() || null, kind: 'client' }).select('*').single()
     setAdding(false)
     if (e || !data) { setError('לא הצלחנו להוסיף את הליד. אפשר לנסות שוב.'); return }
     setLeads((cur) => [fromRow(data as Row), ...cur]); setName(''); setPhone('')
@@ -161,7 +155,7 @@ export default function Leads() {
   const update = useCallback(async (id: string, p: Patch) => {
     const prev = leads
     setLeads((cur) => cur.map((l) => (l.id === id ? {
-      ...l, status: p.status ?? l.status, kind: p.kind ?? l.kind,
+      ...l, status: p.status ?? l.status,
       followUpOn: p.follow_up_on !== undefined ? p.follow_up_on : l.followUpOn,
       lostReason: p.lost_reason !== undefined ? p.lost_reason ?? '' : l.lostReason,
       updatedAt: new Date().toISOString(),
@@ -185,7 +179,7 @@ export default function Leads() {
     if (e) { setLeads(prev); setError('לא הצלחנו למחוק את הליד.') }
   }, [leads])
 
-  const ofKind = useMemo(() => leads.filter((l) => l.kind === kind), [leads, kind])
+  const ofKind = useMemo(() => leads.filter((l) => l.kind === 'client'), [leads])
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: ofKind.length }
     for (const l of ofKind) c[l.status] = (c[l.status] ?? 0) + 1
@@ -196,7 +190,7 @@ export default function Leads() {
   const channels = useMemo(() => {
     const since = Date.now() - 30 * 24 * 3600 * 1000
     const m = new Map<string, { month: number; total: number; joined: number }>()
-    for (const l of leads) {
+    for (const l of ofKind) {
       const key = channelOf(l)
       const c = m.get(key) ?? { month: 0, total: 0, joined: 0 }
       c.total += 1
@@ -205,7 +199,7 @@ export default function Leads() {
       m.set(key, c)
     }
     return [...m.entries()].sort((a, b) => b[1].month - a[1].month || b[1].total - a[1].total)
-  }, [leads])
+  }, [ofKind])
 
   const shown = ofKind.filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes}`.toLowerCase().includes(q.trim().toLowerCase())))
 
@@ -219,13 +213,9 @@ export default function Leads() {
 
   return (
     <>
-      <div className="lead-chips" role="group" aria-label="סוג">
-        {KINDS.map((k) => <button key={k.value} type="button" className={`chip ${kind === k.value ? 'active' : ''}`} aria-pressed={kind === k.value} onClick={() => { setKind(k.value); setFilter('all') }}>{k.label} {leads.filter((l) => l.kind === k.value).length}</button>)}
-      </div>
-
       <Card flush>
-        <CardHead title={kind === 'client' ? 'לקוחות' : 'לידים'}>
-          <span className="card-meta">{kind === 'client' ? 'משפחות ואנשים שאנחנו בקשר איתם לפני ההצטרפות' : 'מקורות אחרים: בנקים, ביטוח, ארגונים ועוד'}</span>
+        <CardHead title="לקוחות חדשים">
+          <span className="card-meta">משפחות ואנשים שאנחנו בקשר איתם לפני ההצטרפות</span>
         </CardHead>
         <form className="lead-add" onSubmit={add}>
           <input className="input" placeholder="שם" aria-label="שם" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -261,7 +251,7 @@ export default function Leads() {
       </div>
 
       {loading ? <p className="muted" role="status">טוענת…</p>
-        : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. מוסיפים את הראשונה למעלה, עם שם וטלפון.' : 'אין לידים שמתאימים לחיפוש או לסינון.'} />
+        : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. מוסיפים את הראשונה למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
         : <div className="lead-list">{shown.map((l) => <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onDelete={remove} />)}</div>}
     </>
   )
