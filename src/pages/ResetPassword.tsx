@@ -20,8 +20,11 @@ export default function ResetPassword() {
     if (tried.current) return
     tried.current = true
     let alive = true
-    const ready = () => { if (alive) setPhase('ready') }
-    const invalid = (msg?: string) => { if (alive) { setPhase('invalid'); if (msg) setDetail(msg) } }
+    // Terminal once decided: a late event must not flip ready <-> invalid
+    // (that flip was the "fields flash, then locked" behaviour).
+    let settled = false
+    const ready = () => { if (alive && !settled) { settled = true; setPhase('ready') } }
+    const invalid = (msg?: string) => { if (alive && !settled) { settled = true; setPhase('invalid'); if (msg) setDetail(msg) } }
 
     // Parse the recovery link ourselves instead of relying only on
     // supabase-js auto-detection: a rate-limited or slow first request
@@ -34,12 +37,21 @@ export default function ResetPassword() {
     const code = query.get('code')
     const tokenHash = query.get('token_hash')
 
+    // If the URL carries recovery/error params, only the explicit check
+    // below may decide. An INITIAL_SESSION from an older stored session
+    // used to show the fields for a second before the expired-link error
+    // replaced them. With no params (already signed in, setting a personal
+    // password), an existing session is exactly what makes this page ready.
+    const hasLinkParams = !!(accessToken || code || tokenHash || errDesc)
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) ready()
+      if (!session) return
+      if (event === 'PASSWORD_RECOVERY') ready()
+      else if (!hasLinkParams && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) ready()
     })
 
     void (async () => {
       try {
+        if (errDesc) { invalid(errDesc); return }
         if (accessToken && refreshToken) {
           const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
           if (!error) { ready(); return }
@@ -58,7 +70,6 @@ export default function ResetPassword() {
           invalid(error.message)
           return
         }
-        if (errDesc) { invalid(errDesc); return }
         // No tokens in the URL: maybe auto-detection already stored a session.
         for (let i = 0; i < 10 && alive; i++) {
           const { data } = await supabase.auth.getSession()
