@@ -22,6 +22,7 @@ import Schedule from './pages/admin/Schedule'
 import Planning from './pages/admin/Planning'
 import StaffReport from './pages/admin/StaffReport'
 import Login from './pages/Login'
+import ResetPassword from './pages/ResetPassword'
 import Landing from './pages/Landing'
 import Policy from './pages/Policy'
 import Accessibility from './pages/Accessibility'
@@ -38,6 +39,9 @@ import CompanionPreview from './pages/CompanionPreview'
 import AnalyticsConsent from './components/AnalyticsConsent'
 
 captureSource() // remember the link the visitor arrived with, before any navigation
+if (location.hash.includes('type=recovery') && location.pathname !== '/reset-password') {
+  location.replace('/reset-password' + location.hash)
+}
 
 /** The admin shell is for admins and office staff; each page then checks its own section. */
 function RequireAnyStaff({ children }: { children: React.ReactNode }) {
@@ -78,6 +82,7 @@ export default function App() {
       <Route path="/policy" element={<Policy />} />
       <Route path="/accessibility" element={<Accessibility />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/admin" element={<RequireAnyStaff><AdminLayout /></RequireAnyStaff>}>
         <Route index element={<RequireSection section="board"><Board /></RequireSection>} />
         <Route path="vendors" element={<RequireSection section="vendors"><Vendors /></RequireSection>} />
