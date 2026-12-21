@@ -82,7 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (!error) return null
-    return error.status === 400 ? 'האימייל או הסיסמה שגויים' : 'לא הצלחנו להתחבר. נסי שוב בעוד רגע.'
+    // Show the exact Supabase error under the friendly message: hiding it
+    // made a rate-limit block indistinguishable from other failures.
+    const detail = `status=${error.status ?? 'none'} code=${error.code ?? 'none'} message=${error.message}`
+    const friendly = error.status === 400 ? 'האימייל או הסיסמה שגויים' : 'לא הצלחנו להתחבר. נסי שוב בעוד רגע.'
+    return `${friendly}\n${detail}`
   }, [])
 
   const verifyMfa = useCallback(async (code: string) => {
