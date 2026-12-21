@@ -1,22 +1,77 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card } from '../components/ui'
 import { TextField } from '../components/Fields'
 import { supabase } from '../lib/supabase'
 
+type Phase = 'checking' | 'ready' | 'invalid'
+
 export default function ResetPassword() {
   const nav = useNavigate()
-  const [ready, setReady] = useState(false)
+  const [phase, setPhase] = useState<Phase>('checking')
+  const [detail, setDetail] = useState<string | null>(null)
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const tried = useRef(false)
 
   useEffect(() => {
-    // The recovery link lands here with the session in the URL; supabase-js picks it up.
-    supabase.auth.getSession().then(({ data }) => setReady(!!data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setReady(!!s))
-    return () => sub.subscription.unsubscribe()
+    if (tried.current) return
+    tried.current = true
+    let alive = true
+    const ready = () => { if (alive) setPhase('ready') }
+    const invalid = (msg?: string) => { if (alive) { setPhase('invalid'); if (msg) setDetail(msg) } }
+
+    // Parse the recovery link ourselves instead of relying only on
+    // supabase-js auto-detection: a rate-limited or slow first request
+    // used to leave this page showing "invalid link" for a fresh link.
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ''))
+    const query = new URLSearchParams(location.search)
+    const errDesc = hash.get('error_description') || query.get('error_description')
+    const accessToken = hash.get('access_token')
+    const refreshToken = hash.get('refresh_token')
+    const code = query.get('code')
+    const tokenHash = query.get('token_hash')
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) ready()
+    })
+
+    void (async () => {
+      try {
+        if (accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+          if (!error) { ready(); return }
+          invalid(error.message)
+          return
+        }
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code)
+          if (!error) { ready(); return }
+          invalid(error.message)
+          return
+        }
+        if (tokenHash) {
+          const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+          if (!error) { ready(); return }
+          invalid(error.message)
+          return
+        }
+        if (errDesc) { invalid(errDesc); return }
+        // No tokens in the URL: maybe auto-detection already stored a session.
+        for (let i = 0; i < 10 && alive; i++) {
+          const { data } = await supabase.auth.getSession()
+          if (data.session) { ready(); return }
+          await new Promise((r) => setTimeout(r, 800))
+        }
+        invalid()
+      } catch (e) {
+        invalid(e instanceof Error ? e.message : undefined)
+      }
+    })()
+
+    return () => { alive = false; sub.subscription.unsubscribe() }
   }, [])
 
   const submit = async (e: FormEvent) => {
@@ -37,7 +92,9 @@ export default function ResetPassword() {
           <img src={`${import.meta.env.BASE_URL}brand/logo-white.png`} height={44} alt="Family Care — always with you" />
         </div>
         <h1 style={{ font: '800 20px var(--font-ui)', marginBottom: 14 }}>קביעת סיסמה חדשה</h1>
-        {ready ? (
+        {phase === 'checking' ? (
+          <p className="muted">בודק את הקישור…</p>
+        ) : phase === 'ready' ? (
           <form onSubmit={submit} noValidate className="stack" style={{ gap: 14 }}>
             <TextField label="סיסמה חדשה" type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} />
             <TextField label="שוב הסיסמה" type="password" autoComplete="new-password" dir="ltr" value={again} onChange={(e) => setAgain(e.target.value)} />
@@ -45,7 +102,10 @@ export default function ResetPassword() {
             <Button type="submit" size="lg" disabled={busy}>{busy ? 'שומר…' : 'קביעת סיסמה וכניסה'}</Button>
           </form>
         ) : (
-          <p className="muted">הקישור לא תקף או שפג תוקפו. פתחו את המייל החדש ביותר ולחצו על הקישור שבו.</p>
+          <>
+            <p className="muted">הקישור לא תקף או שפג תוקפו. פתחו את המייל החדש ביותר ולחצו על הקישור שבו.</p>
+            {detail && <p className="muted" dir="ltr" style={{ fontSize: 12, marginTop: 8 }}>{detail}</p>}
+          </>
         )}
       </Card>
     </main>
