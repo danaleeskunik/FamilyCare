@@ -39,8 +39,12 @@ import CompanionPreview from './pages/CompanionPreview'
 import AnalyticsConsent from './components/AnalyticsConsent'
 
 captureSource() // remember the link the visitor arrived with, before any navigation
-if (location.hash.includes('type=recovery') && location.pathname !== '/reset-password') {
-  location.replace('/reset-password' + location.hash)
+const recoveryLink =
+  location.hash.includes('type=recovery') ||
+  location.hash.includes('error_code=otp_expired') ||
+  /[?&](code|token_hash)=/.test(location.search)
+if (recoveryLink && location.pathname !== '/reset-password') {
+  location.replace('/reset-password' + location.search + location.hash)
 }
 
 /** The admin shell is for admins and office staff; each page then checks its own section. */
