@@ -6,6 +6,17 @@ import { useAuth } from '../store/AuthStore'
 import { homeFor } from '../components/RequireRole'
 import { hasHome } from '../lib/sections'
 
+/** Friendly first line, exact Supabase error detail (status/code/message) under it in small LTR text. */
+function ErrorText({ error }: { error: string }) {
+  const [first, ...rest] = error.split('\n')
+  return (
+    <div className="err" role="alert" style={{ color: 'var(--danger)', font: '600 13px var(--font-ui)' }}>
+      {first}
+      {rest.length > 0 && <div dir="ltr" style={{ font: '400 11px var(--font-ui)', marginTop: 4, wordBreak: 'break-word' }}>{rest.join('\n')}</div>}
+    </div>
+  )
+}
+
 export default function Login() {
   const { session, role, sections, signIn, signOut, mfaPending, verifyMfa } = useAuth()
   const loc = useLocation()
@@ -49,7 +60,7 @@ export default function Login() {
             <p className="muted" style={{ marginBottom: 14 }}>הזיני את הקוד בן 6 הספרות מאפליקציית האימות בטלפון.</p>
             <form onSubmit={submitCode} noValidate className="stack" style={{ gap: 14 }}>
               <TextField label="קוד אימות" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={7} autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
-              {error && <div className="err" role="alert" style={{ color: 'var(--danger)', font: '600 13px var(--font-ui)' }}>{error}</div>}
+              {error && <ErrorText error={error} />}
               <Button type="submit" size="lg" disabled={busy}>{busy ? 'מאמתת…' : 'אימות'}</Button>
               <Button variant="quiet" onClick={() => { setError(null); setCode(''); void signOut() }}>חזרה</Button>
             </form>
@@ -59,7 +70,7 @@ export default function Login() {
         <form onSubmit={submit} noValidate className="stack" style={{ gap: 14 }}>
           <TextField label="אימייל" type="email" autoComplete="username" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
           <TextField label="סיסמה" type="password" autoComplete="current-password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} />
-          {error && <div className="err" role="alert" style={{ color: 'var(--danger)', font: '600 13px var(--font-ui)' }}>{error}</div>}
+          {error && <ErrorText error={error} />}
           <Button type="submit" size="lg" disabled={busy}>{busy ? 'נכנסת…' : 'כניסה'}</Button>
         </form>
         </>)}
