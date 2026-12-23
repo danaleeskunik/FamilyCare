@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import LeadForm from '../components/LeadForm'
 import { ACCESS, CONTACT, mailHref, telHref, waHref } from '../lib/contact'
 import { SERVICES } from '../data/services'
-import { PLAN_RATES, usePrices } from '../data/pricing'
 import { ContactBtn, FloatingContact, Ico, LpFooter, LpNav, delay, logo, type IconName, useReveal } from '../components/LandingChrome'
 
 
@@ -39,13 +38,12 @@ const FAMILY: { icon: IconName; text: string }[] = [
   { icon: 'chat', text: 'חשבונית חודשית אחת, במקום תשלום לכל ספק בנפרד' },
 ]
 
-const PLAN_META: Record<string, { perk: string; calendar: string }> = {
-  intro: { perk: 'מוגבל לחודש ניסיון אחד', calendar: '' },
-  basic: { perk: '', calendar: '' },
-  platinum: { perk: '', calendar: 'ניהול יומן משפחה חלקי (בפגישות)' },
-  top_platinum: { perk: 'צ׳ופרים לסופ"ש: זר פרחים', calendar: 'ניהול יומן משפחה ברמה יומית' },
-}
-const PLAN_SHARED = ['מלווה אישית קבועה', 'תיק אישי עם כל הדגשים והצרכים', 'סיכום כתוב אחרי כל שירות', 'מוקד שירות אחד לכל בקשה']
+const PLANS: { name: string; tone: string; lines: string[] }[] = [
+  { name: 'הכרות', tone: 'intro', lines: ['2 מפגשים בחודש', 'שעתיים כל מפגש', 'חודש ניסיון אחד'] },
+  { name: 'Business', tone: 'business', lines: ['4 מפגשים בחודש', 'שעתיים כל מפגש', 'בדרך כלל מפגש בכל שבוע'] },
+  { name: 'Platinum', tone: 'platinum', lines: ['8 מפגשים בחודש', '3 שעות כל מפגש', 'מעקב ותיאום תורים ואירועים של ההורים'] },
+  { name: 'Top Platinum', tone: 'top', lines: ['12 מפגשים בחודש', '4 שעות כל מפגש', 'מעקב יומי ותיאום מלא של תורים, אירועים ומשימות'] },
+]
 
 const AREA = 'גוש דן והשרון'
 
@@ -166,8 +164,6 @@ function Section({ id, tone, title, lead, children }: { id: string; tone?: 'whit
 
 export default function Landing() {
   useReveal()
-  usePrices()
-  const [plansOpen, setPlansOpen] = useState(false)
 
   return (
     <div className="lp">
@@ -269,33 +265,24 @@ export default function Landing() {
         </ul>
       </Section>
 
-      <Section id="plans" tone="white" title="מסלולי מועדון לקוחות יוקרה" lead="בוחרים את המסלול שמתאים לצרכי המשפחה וההורים בקצב שלכם">
-        <div className="lp-plans-open reveal">
-          <button type="button" className="lp-btn primary lp-btn-xl" aria-expanded={plansOpen} aria-controls="plans-grid" onClick={() => setPlansOpen((o) => !o)}>
-            {/* both labels share one cell, so the button keeps the width of the longer one */}
-            <span className="lp-swap"><span className={plansOpen ? 'off' : ''}>בחירת מסלול ומחירים</span><span className={plansOpen ? '' : 'off'}>הסתרת המסלולים</span></span> <Ico name="down" size={22} />
-          </button>
+      <Section id="plans" tone="white" title="המסלולים שלנו" lead="מלווה אישית קבועה וסיכום כתוב אחרי כל ביקור. את המפגשים מתאמים שבוע קדימה עם המלווה, לפי הצורך של ההורים והמשפחה.">
+        <div className="lp-plans-head reveal">
+          <p className="lp-plans-from">החל מ־1,000 ₪ לחודש כולל מע"מ</p>
+          <p className="lp-plans-free">פגישת הערכה ראשונה בבית ההורים, בחינם ובלי התחייבות</p>
+          <p className="lp-plans-promo">הנחה 10% לנרשמים לקראת השנה החדשה</p>
         </div>
-        <div id="plans-grid" className="lp-grid plans" style={plansOpen ? undefined : { display: 'none' }}>
-          {PLAN_RATES.map((r, i) => { const p = { ...PLAN_META[r.id], name: r.name, price: r.fee.toLocaleString('en-US'), extra: r.rate, meetings: r.meetings, hours: r.hours }; return (
-            <article key={p.name} className="lp-plan reveal" style={delay(i * 80)}>
-              <h3>{p.name}</h3>
-              <div className="lp-price"><span className="amt">{p.price}</span><span className="cur">₪</span><span className="per">לחודש</span></div>
+        <div id="plans-grid" className="lp-grid plans">
+          {PLANS.map((plan, i) => (
+            <article key={plan.name} className={`lp-plan ${plan.tone} reveal`} style={delay(i * 80)}>
+              <span className="lp-plan-bar" aria-hidden="true" />
+              <h3>{plan.name}</h3>
               <ul>
-                <li><Ico name="check" size={18} /> <strong>{p.meetings} פגישות בחודש</strong></li>
-                <li><Ico name="check" size={18} /> <strong>משך פגישה: {p.hours} שעות</strong></li>
-                <li><Ico name="check" size={18} /> זמינים לשיחה כשצריך</li>
-                {p.calendar && <li><Ico name="check" size={18} /> {p.calendar}</li>}
-                {PLAN_SHARED.map((f) => (<li key={f}><Ico name="check" size={18} /> {f}</li>))}
-                {p.perk && <li><Ico name="check" size={18} /> {p.perk}</li>}
+                {plan.lines.map((line) => (<li key={line}><Ico name="check" size={18} /> {line}</li>))}
               </ul>
-              <p className="lp-plan-extra">שעה נוספת: <span dir="ltr">{p.extra} ₪</span></p>
-              <a className="lp-btn sm lp-plan-cta solid" href="#contact">להצטרפות ופרטים</a>
             </article>
-          )})}
+          ))}
         </div>
-        <p className="lp-fine reveal">עלות שירות חיצוני של בעלי מקצוע, רכישות, בילוי, הסעות וכדומה הם בנוסף למחיר המסלול שבחרתם. פגישה או שעה נוספת בתיאום. <Link to="/policy">למדיניות החברה ולתנאי השירות</Link></p>
-        <p className="lp-regions reveal"><Ico name="pin" size={18} /> פעילים ב{AREA}</p>
+        <p className="lp-plans-foot reveal">בכל מסלול: מלווה קבועה, תיק אישי, סיכום כתוב ומוקד שירות אחד.<br />את המסלול המתאים והמחיר המדויק נתאים יחד אחרי פגישת ההערכה.</p>
       </Section>
 
       <Section id="faq" title="שאלות נפוצות">
