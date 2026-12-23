@@ -21,6 +21,16 @@ export const MATERIALS: Material[] = [
     text: 'קישור שנשלח בוואטסאפ: המקבל רואה את השם Family Care ואת תמונת החברה, ובלחיצה נפתח האתר.',
   },
   {
+    id: 'flyer-a5-updated', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'flyer-a5-updated.pdf', thumb: 'flyer-a5-updated.jpg',
+    title: 'פלייר A5 מעודכן (23.12.2026)',
+    text: 'הפלייר המעודכן: הערכה ראשונה בחינם, הנחה 10% ל-5 הלקוחות הראשונים לשלושה חודשים, החל מ-1,000 ש"ח כולל מע"מ, תיאום שבוע קדימה לפי הצורך. לא להדפיס או להפיץ בלי אישור.',
+  },
+  {
+    id: 'flyer-a5-updated-png', group: 'למשפחות הלקוחות', kind: 'PNG', file: 'flyer-a5-updated.png', thumb: 'flyer-a5-updated.jpg',
+    title: 'פלייר A5 מעודכן, תמונה (23.12.2026)',
+    text: 'אותו פלייר מעודכן כתמונה, לשליחה בוואטסאפ ובמייל. לא להפיץ בלי אישור.',
+  },
+  {
     id: 'companions-brochure', group: 'גיוס מלווים', kind: 'PDF', file: 'companions-brochure.pdf', share: 'companions', thumb: 'companions-brochure.jpg',
     title: 'ברושור גיוס מלווים (A4)',
     text: 'עמוד אחד להדפסה או לשליחה. הלוגו, הטלפון, המייל ולוגו הוואטסאפ לחיצים.',
@@ -43,7 +53,7 @@ export const MATERIALS: Material[] = [
   {
     id: 'abroad-brochure', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'abroad-brochure.pdf', share: 'abroad', thumb: 'abroad-brochure.jpg',
     title: 'ברושור לילדים שגרים בחו"ל (2 עמודים)',
-    text: 'אתם מעבר לים. ההורים בידיים טובות: מלווה אישית קבועה, מענה בשעות הפעילות, וזמינים לשיחה 24/7, טיפול מקצה לקצה והמסלולים. הלוגו, הטלפון והוואטסאפ לחיצים.',
+    text: 'אתם מעבר לים. ההורים בידיים טובות: מלווה אישית קבועה, מענה בשעות הפעילות, טיפול מקצה לקצה והמסלולים. שימו לב: הברושור עצמו עדיין לא מעודכן. הלוגו, הטלפון והוואטסאפ לחיצים.',
   },
   {
     id: 'hr-brochure', group: 'לארגונים', kind: 'PDF', file: 'hr-brochure.pdf', share: 'hr', thumb: 'hr-brochure.jpg',
