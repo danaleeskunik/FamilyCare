@@ -385,3 +385,20 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-pop-partners span { color: var(--ink-2); font-size: 15px; }
 
 .lp-svc p, .lp-pop-lead { white-space: pre-line; }
+
+/* Plans shown openly, without plan prices (approved 23.12.2026) */
+.lp-plans-head { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 36px; text-align: center; }
+.lp-plans-from { padding: 9px 20px; border-radius: 999px; background: #0f766e; color: #fff; font-weight: 700; font-size: 18px; }
+.lp-plans-free { color: #0b3b3a; font-weight: 700; font-size: 18px; }
+.lp-plans-promo { padding: 8px 18px; border-radius: 999px; background: #d9f2e7; border: 1px solid #8fd0b8; color: #0b5c46; font-weight: 700; font-size: 17px; }
+.lp-plan-bar { width: 34px; height: 6px; border-radius: 999px; background: #14b8a6; margin-bottom: 14px; }
+.lp-plan.intro { background: #fff; border-color: #cce8e2; }
+.lp-plan.business { background: #ecfdf5; border: 2px solid #0f766e; }
+.lp-plan.business .lp-plan-bar { background: #0f766e; }
+.lp-plan.platinum { background: #d9f2e7; border-color: #8fd0b8; }
+.lp-plan.platinum .lp-plan-bar { background: #159a72; }
+.lp-plan.top { background: #0b3b3a; border-color: #0b3b3a; color: #fff; }
+.lp-plan.top .lp-plan-bar { background: #2dd4bf; }
+.lp-plan.top li { color: #ccfbf1; }
+.lp-plan.top li svg { color: #2dd4bf; }
+.lp-plans-foot { margin-top: 28px; color: var(--ink-2); font-size: 16.5px; line-height: 1.7; text-align: center; }
