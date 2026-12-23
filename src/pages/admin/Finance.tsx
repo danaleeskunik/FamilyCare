@@ -90,6 +90,40 @@ function PayModal({ init, onClose }: { init: Pay; onClose: () => void }) {
   )
 }
 
+function HoursPriceCalculator() {
+  const [meetings, setMeetings] = useState('6')
+  const [hoursPerMeeting, setHoursPerMeeting] = useState('2.5')
+  const [hourlyPrice, setHourlyPrice] = useState('280')
+  const [discount, setDiscount] = useState('10')
+
+  const meetingCount = Math.max(0, Number(meetings) || 0)
+  const hours = meetingCount * Math.max(0, Number(hoursPerMeeting) || 0)
+  const beforeDiscount = hours * Math.max(0, Number(hourlyPrice) || 0)
+  const discountRate = Math.min(100, Math.max(0, Number(discount) || 0))
+  const clientPrice = beforeDiscount * (1 - discountRate / 100)
+  const companionCost = hours * 100 + meetingCount * 30
+  const profit = clientPrice / 1.18 - companionCost
+
+  return (
+    <Card>
+      <CardHead title="מחשבון שעות ומחיר" />
+      <div className="grid cols-4">
+        <TextField label="מפגשים בחודש" type="number" inputMode="decimal" min="0" step="1" dir="ltr" value={meetings} onChange={(e) => setMeetings(e.target.value)} />
+        <TextField label="שעות למפגש" type="number" inputMode="decimal" min="0" step="0.5" dir="ltr" value={hoursPerMeeting} onChange={(e) => setHoursPerMeeting(e.target.value)} />
+        <TextField label={'מחיר לשעה כולל מע"מ (₪)'} type="number" inputMode="decimal" min="0" step="10" dir="ltr" value={hourlyPrice} onChange={(e) => setHourlyPrice(e.target.value)} />
+        <TextField label="הנחה (%)" type="number" inputMode="decimal" min="0" max="100" step="1" dir="ltr" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+      </div>
+      <div style={{ marginTop: 16, background: '#0b3b3a', color: '#fff', borderRadius: 14, padding: 16 }}>
+        <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>שעות בחודש</span><span className="v">{hours.toLocaleString('he-IL', { maximumFractionDigits: 2 })}</span></div>
+        <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>מחיר לפני הנחה</span><span className="v">{money(Math.round(beforeDiscount))}</span></div>
+        <div className="kv total" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>מחיר ללקוח</span><span className="v">{money(Math.round(clientPrice))}</span></div>
+        <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)', color: '#ccfbf1' }}><span>עלות מלווה ונסיעות</span><span className="v">{money(Math.round(companionCost))}</span></div>
+        <div className="kv" style={{ color: '#99f6e4' }}><span>{'רווח לפני מע"מ וניהול'}</span><span className="v">{money(Math.round(profit))}</span></div>
+      </div>
+    </Card>
+  )
+}
+
 export default function Finance() {
   usePrices()
   const { invoices } = useStore()
@@ -117,6 +151,7 @@ export default function Finance() {
         <StatCard label="רווח" figure={money(profit)} note={revenue > 0 ? `${((profit / revenue) * 100).toFixed(1)}% מההכנסות` : 'הכנסות פחות הוצאות'} color="var(--success)" onClick={() => setDetail('profit')} />
       </div>
 
+      <HoursPriceCalculator />
       <PriceSheetCard onPay={openPay} />
       <CompanionRatesCard />
 
