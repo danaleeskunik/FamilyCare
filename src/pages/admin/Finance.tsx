@@ -101,11 +101,11 @@ function HoursPriceCalculator() {
   const hours = meetingCount * Math.max(0, Number(hoursPerMeeting) || 0)
   const beforeDiscount = hours * Math.max(0, Number(hourlyPrice) || 0)
   const discountRate = Math.min(100, Math.max(0, Number(discount) || 0))
-  const clientPrice = beforeDiscount * (1 - discountRate / 100)
+  const extraTravelCharge = Math.max(0, Number(extraTravel) || 0)
+  const clientPrice = beforeDiscount * (1 - discountRate / 100) + extraTravelCharge
   const companionHoursCost = hours * 100
   const companionTravelCost = meetingCount * 30
-  const extraTravelCost = Math.max(0, Number(extraTravel) || 0)
-  const companionCost = companionHoursCost + companionTravelCost + extraTravelCost
+  const companionCost = companionHoursCost + companionTravelCost
   const profit = clientPrice / 1.18 - companionCost
 
   return (
@@ -121,10 +121,10 @@ function HoursPriceCalculator() {
       <div style={{ marginTop: 16, background: '#0b3b3a', color: '#fff', borderRadius: 14, padding: 16 }}>
         <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>שעות בחודש</span><span className="v">{hours.toLocaleString('he-IL', { maximumFractionDigits: 2 })}</span></div>
         <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>מחיר לפני הנחה</span><span className="v">{money(Math.round(beforeDiscount))}</span></div>
+        <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>נסיעות נוספות בתשלום הלקוח</span><span className="v">{money(Math.round(extraTravelCharge))}</span></div>
         <div className="kv total" style={{ borderBottomColor: 'rgba(255,255,255,.18)' }}><span>מחיר ללקוח</span><span className="v">{money(Math.round(clientPrice))}</span></div>
         <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)', color: '#ccfbf1' }}><span>עלות שעות מלווה</span><span className="v">{money(Math.round(companionHoursCost))}</span></div>
         <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)', color: '#ccfbf1' }}><span>נסיעות מלווה</span><span className="v">{money(Math.round(companionTravelCost))}</span></div>
-        <div className="kv" style={{ borderBottomColor: 'rgba(255,255,255,.18)', color: '#ccfbf1' }}><span>נסיעות נוספות</span><span className="v">{money(Math.round(extraTravelCost))}</span></div>
         <div className="kv total" style={{ borderBottomColor: 'rgba(255,255,255,.18)', color: '#ccfbf1' }}><span>סך עלות מלווה ונסיעות</span><span className="v">{money(Math.round(companionCost))}</span></div>
         <div className="kv" style={{ color: '#99f6e4' }}><span>{'רווח לפני מע"מ וניהול'}</span><span className="v">{money(Math.round(profit))}</span></div>
       </div>
