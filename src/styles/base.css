@@ -406,7 +406,8 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .mkt-whatsapp { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #e7f8ef, #e2f4f1); border: 1.5px solid #25d366; box-shadow: var(--shadow-card); }
 .mkt-whatsapp-text { display: flex; flex-direction: column; gap: 5px; min-width: min(520px, 100%); }
 .mkt-whatsapp-text strong { font-size: 19px; color: #14532d; }
-.mkt-whatsapp-text a { font-size: 20px; font-weight: 700; color: #087f5b; text-align: start; overflow-wrap: anywhere; }
+.mkt-whatsapp-text .mkt-site-link { font-size: 20px; font-weight: 700; color: #087f5b; text-align: start; overflow-wrap: anywhere; }
+.mkt-copy-site { min-height: 52px; padding: 0 26px; font-size: 17px; font-weight: 800; }
 .mkt-whatsapp-text span { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
 .mkt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .mkt-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--brand-action); background: var(--card); color: var(--brand-header); font: 600 14.5px var(--font-ui); cursor: pointer; }
@@ -435,6 +436,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .mkt-video { width: 100%; max-height: 68vh; border-radius: 16px; background: #000; }
 @media (max-width: 600px) {
   .mat-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .mkt-whatsapp-text a { font-size: 17px; }
+  .mkt-whatsapp-text .mkt-site-link { font-size: 17px; }
+  .mkt-copy-site { width: 100%; }
   .mkt-modal { padding: 14px; }
 }
