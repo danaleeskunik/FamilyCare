@@ -87,15 +87,20 @@ const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repea
 
 function ExtraFields({ values, onChange, onBlurSave }: { values: Extras; onChange: (k: ExtraKey, v: string) => void; onBlurSave?: () => void }) {
   return (
-    <div style={grid}>
+    <div className="lead-known-grid">
       {EXTRA.map((f) => (
-        <label key={f.key} className="card-meta">{f.label}
-          <input className="input" placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} onBlur={() => onBlurSave?.()} />
+        <label key={f.key} className="lead-known">{f.label}
+          <input placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} onBlur={() => onBlurSave?.()} />
         </label>
       ))}
     </div>
   )
 }
+
+const statusLabel = (st: Status) => STATUSES.find((x) => x.value === st)?.label ?? st
+const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
+const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
+const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
 
 function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity, onDelete }: {
   lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null
@@ -109,7 +114,9 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [confirming, setConfirming] = useState(false)
   // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
-  const [expanded, setExpanded] = useState(lead.status !== 'not_relevant')
+  const [expanded, setExpanded] = useState(false)
+  const [showFollow, setShowFollow] = useState(false)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dirty = useRef(false)
   const latest = useRef(notes)
@@ -124,6 +131,20 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
   }, [lead.id, onNotes, extras])
 
   useEffect(() => () => { clearTimeout(timer.current) }, [])
+  // Free text grows with the conversation, no length limit.
+  useEffect(() => { const t = notesRef.current; if (t) { t.style.height = 'auto'; t.style.height = `${Math.max(110, t.scrollHeight)}px` } }, [notes, expanded])
+  const saveAll = async () => {
+    setState('saving')
+    if (name.trim() && (name.trim() !== lead.name || phone !== (lead.phone ?? ''))) await onIdentity(lead.id, name.trim(), phone)
+    await onExtras(lead.id, extras, notes)
+    dirty.current = false; latest.current = notes
+    await onNotes(lead.id, notes, extras)
+    setState('saved')
+  }
+  const bookIntro = async () => {
+    const x = { ...extras, next_step: extras.next_step.trim() || 'פגישת הכרות חינם' }
+    setExtras(x); await onExtras(lead.id, x, notes); onUpdate(lead.id, { status: 'scheduled' })
+  }
 
   const change = (v: string) => {
     setNotes(v); latest.current = v; dirty.current = true; setState('idle')
@@ -132,83 +153,79 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
   }
 
   const due = dueState(lead.followUpOn, lead.status)
-  const summary = EXTRA.filter((f) => extras[f.key].trim()).map((f) => `${f.label}: ${extras[f.key].trim()}`)
   const wa = waNumber(lead.phone)
-  if (lead.status === 'not_relevant' && !expanded) {
-    return (
-      <article className="lead not_relevant" style={{ padding: '8px 18px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 14px' }}>
-          <strong>{lead.name}</strong>
-          {lead.phone && <Ltr>{lead.phone}</Ltr>}
-          <span className="card-meta">לא רלוונטי</span>
-          {lead.lostReason && <span className="card-meta" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 420 }}>{lead.lostReason}</span>}
-          <span style={{ marginInlineStart: 'auto' }}>
-            <Button size="sm" variant="secondary" onClick={() => setExpanded(true)}>פתיחה</Button>
-          </span>
-        </div>
-      </article>
-    )
-  }
+  const sub = subtitleOf(lead)
   return (
-    <article className={`lead ${lead.status}`} style={due ? dueStyle : undefined}>
-      <div className="lead-top">
-        <div className="lead-id">
-          <strong>{lead.name}</strong>
-          {due && <span style={duePillStyle}>{dueLabel(due)}{lead.followUpOn ? ` · ${lead.followUpOn}` : ''}</span>}
-          {extras.contact_name && <span className="card-meta">פונה: {extras.contact_name}{extras.contact_relation ? ` (${extras.contact_relation})` : ''}</span>}
-          {extras.area && <span className="card-meta">{extras.area}</span>}
-          {lead.phone && <Ltr>{lead.phone}</Ltr>}
-          {lead.email && <Ltr>{lead.email}</Ltr>}
-          {lead.source === 'landing' && <span className="card-meta">מהאתר · {channelOf(lead)}{lead.utmCampaign ? ` (${lead.utmCampaign})` : ''}{lead.utmSource && lead.heardFrom ? ` · סיפרו: ${lead.heardFrom}` : ''}</span>}
-        </div>
-        <div className="lead-actions">
-          <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => {
-            const status = e.target.value as Status
-            onUpdate(lead.id, { status })
-            if (status === 'joined') onOpenClient?.({ ...lead, extras })
-          }}>
-            {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-          {lead.phone && <a className="icon-btn" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${lead.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
-          {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${lead.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
-          {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'לקוח חדש', name: lead.name, phone: lead.phone, followUpOn: lead.followUpOn, nextStep: extras.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
-          {lead.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => setExpanded(false)}>צמצום</Button>}
-          {confirming ? (
-            <span className="lead-confirm">
-              <Button size="sm" variant="danger" onClick={() => onDelete(lead.id)}>מחיקה</Button>
-              <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>ביטול</Button>
-            </span>
-          ) : (
-            <button type="button" className="icon-btn danger" aria-label={`מחיקת ${lead.name}`} title="מחיקה" onClick={() => setConfirming(true)}><Icon name="trash" size={18} /></button>
+    <article className={`lead lead-card ${lead.status}`} style={due ? dueStyle : undefined}>
+      <div className="lead-card-head">
+        <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
+        <strong className="lead-name">{lead.name}</strong>
+        {sub && <span className="lead-sub">{sub}</span>}
+        {(extras.area || extras.contact_name) && <span className="card-meta">{[extras.contact_name && `פונה: ${extras.contact_name}${extras.contact_relation ? ` (${extras.contact_relation})` : ''}`, extras.area].filter(Boolean).join(' · ')}</span>}
+      </div>
+      <div className="lead-card-row">
+        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {lead.followUpOn ? `שיחה ${due ? 'היום' : ''} ${fmtDay(lead.followUpOn)}` : 'שיחה'} · {expanded ? 'סגור ▴' : 'הרחב ▾'}
+        </button>
+        {due && <span style={duePillStyle}>{dueLabel(due)}</span>}
+        <span className="lead-pills">
+          {lead.phone && <a className="lead-pill" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Ltr>{lead.phone}</Ltr></a>}
+          {wa && <a className="lead-pill wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp {lead.phone}</a>}
+        </span>
+      </div>
+      {expanded && (
+        <>
+          <h3 className="lead-section">פרטים שכבר ידועים</h3>
+          <div className="lead-known-grid">
+            <label className="lead-known">שם ההורה
+              <input aria-label="שם ההורה" value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <label className="lead-known">טלפון
+              <input aria-label="טלפון" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+          </div>
+          <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+          <h3 className="lead-section">מהשיחה עכשיו</h3>
+          <p className="card-meta">מלל חופשי, בלי הגבלת מקום — ככה זה בשיחות. מקלידים כאן הכול, ובשמירה זה נשמר לתוכן השיחה. את הפרטים המסודרים ממלאים בשדות למעלה, בלי לכתוב פעמיים.</p>
+          <textarea ref={notesRef} className="lead-free" placeholder="לדוגמה: הבת גרה ברמת השרון, האם בת 82 גרה לבד בהרצליה, רוצים פעמיים בשבוע, האם מסכימה, מחיר נתאם בפגישה…" aria-label={`מלל חופשי מהשיחה עם ${lead.name}`} value={notes} onChange={(e) => change(e.target.value)} onBlur={() => void flush()} />
+          <div className="lead-card-actions">
+            <Button onClick={() => void saveAll()}>שמור עדכון</Button>
+            <button type="button" className="lead-pill big" onClick={() => void bookIntro()}>קבע פגישת הכרות חינם</button>
+            <button type="button" className="lead-pill big" aria-expanded={showFollow} onClick={() => setShowFollow(!showFollow)}>מעקב ▾</button>
+            <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : ago(lead.updatedAt)}</span>
+          </div>
+          {showFollow && (
+            <label className="lead-extra"><span>תאריך מעקב</span>
+              <input className="input" type="date" dir="ltr" style={due ? dueInputStyle : undefined} value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
+              {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'לקוח חדש', name: lead.name, phone: lead.phone, followUpOn: lead.followUpOn, nextStep: extras.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
+            </label>
           )}
-        </div>
-      </div>
-      {summary.length > 0 && <div className="card-meta">{summary.join(' · ')}</div>}
-      <div>
-        <strong style={{ fontSize: 15 }}>פרטי שיחת פתיחה — אפשר לערוך, נשמר ביציאה מהשדה</strong>
-        <div style={{ ...grid, paddingTop: 10 }}>
-          <label className="card-meta">שם ההורה
-            <input className="input" aria-label="שם ההורה" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name !== lead.name) void onIdentity(lead.id, name.trim(), phone) }} /></label>
-          <label className="card-meta">טלפון
-            <input className="input" aria-label="טלפון" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => { if (phone !== (lead.phone ?? '')) void onIdentity(lead.id, name.trim() || lead.name, phone) }} /></label>
-        </div>
-        <div style={{ paddingTop: 10 }}>
-          <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} onBlurSave={() => void onExtras(lead.id, extras, notes)} />
-        </div>
-      </div>
-      <label className="lead-extra"><span>תאריך מעקב</span>
-        <input className="input" type="date" dir="ltr" style={due ? dueInputStyle : undefined} value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
-      </label>
-      {lead.status === 'not_relevant' && (
-        <label className="lead-extra"><span>מה הסיבה?</span>
-          <input className="input" maxLength={300} defaultValue={lead.lostReason} onBlur={(e) => { const v = e.target.value.trim(); if (v !== lead.lostReason) onUpdate(lead.id, { lost_reason: v || null }) }} />
-        </label>
+          <div className="lead-card-foot">
+            <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => {
+              const status = e.target.value as Status
+              onUpdate(lead.id, { status })
+              if (status === 'joined') onOpenClient?.({ ...lead, extras })
+            }}>
+              {STATUSES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+            </select>
+            {lead.email && <Ltr>{lead.email}</Ltr>}
+            {lead.status === 'joined' && (onOpenClient
+              ? <Button size="sm" variant="secondary" icon="plus" onClick={() => onOpenClient({ ...lead, extras })}>פתיחת תיק לקוח</Button>
+              : <span className="card-meta">את תיק הלקוח פותחים המנהלים.</span>)}
+            {confirming ? (
+              <span className="lead-confirm">
+                <Button size="sm" variant="danger" onClick={() => onDelete(lead.id)}>מחיקה</Button>
+                <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>ביטול</Button>
+              </span>
+            ) : (
+              <button type="button" className="icon-btn danger" aria-label={`מחיקת ${lead.name}`} title="מחיקה" onClick={() => setConfirming(true)}><Icon name="trash" size={18} /></button>
+            )}
+          </div>
+          {lead.status === 'not_relevant' && (
+            <label className="lead-extra"><span>מה הסיבה?</span>
+              <input className="input" defaultValue={lead.lostReason} onBlur={(e) => { const v = e.target.value.trim(); if (v !== lead.lostReason) onUpdate(lead.id, { lost_reason: v || null }) }} />
+            </label>
+          )}
+        </>
       )}
-      {lead.status === 'joined' && (onOpenClient
-        ? <div><Button size="sm" variant="secondary" icon="plus" onClick={() => onOpenClient({ ...lead, extras })}>פתיחת תיק לקוח</Button></div>
-        : <div className="card-meta">את תיק הלקוח פותחים המנהלים.</div>)}
-      <textarea className="input lead-notes" rows={2} placeholder="תוכן השיחה: מה דובר, מה חשוב לזכור" aria-label={`תוכן שיחה עם ${lead.name}`} value={notes} onChange={(e) => change(e.target.value)} onBlur={() => void flush()} />
-      <div className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר' : ago(lead.updatedAt)}</div>
     </article>
   )
 }
@@ -368,8 +385,20 @@ export default function Leads() {
     )
   }
 
+  const todayIso = new Date().toLocaleDateString('en-CA')
+  const dueToday = ofKind.filter((l) => l.followUpOn && l.followUpOn <= todayIso && l.status !== 'joined' && l.status !== 'not_relevant').length
   return (
     <>
+      <div className="leads-head">
+        <h2>לקוחות חדשים / לידים</h2>
+        <p>כרטיס לכל פנייה · הרחבה לשיחה, עם מלל חופשי בלי הגבלה</p>
+        <div className="lead-chips" role="group" aria-label="סינון מהיר">
+          <button type="button" className={`chip ${filter === 'new' ? 'active' : ''}`} onClick={() => setFilter(filter === 'new' ? 'all' : 'new')}>חדשים היום {counts.new ?? 0}</button>
+          <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>מעקב היום {dueToday}</button>
+          <button type="button" className={`chip ${filter === 'scheduled' ? 'active' : ''}`} onClick={() => setFilter('scheduled')}>נקבעה הכרות {counts.scheduled ?? 0}</button>
+          <button type="button" className={`chip ${filter === 'not_relevant' ? 'active' : ''}`} onClick={() => setFilter('not_relevant')}>לא רלוונטי {counts.not_relevant ?? 0}</button>
+        </div>
+      </div>
       {colsMissing && (
         <Callout tone="warning" title="הערה">
           <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר.</p>
@@ -401,7 +430,7 @@ export default function Leads() {
             <div className="card-meta" style={{ marginBottom: 8 }}>מקום מגורים, שפה, מוגבלויות, למה פנו ומה צריך — ממלאים מה שעולה בשיחה, עובר אחר כך לתיק הלקוח.</div>
             <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
           </div>
-          <textarea className="input" rows={2} placeholder="תוכן השיחה: מה דובר, מה חשוב לזכור" aria-label="תוכן השיחה" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea className="lead-free" rows={4} placeholder="מלל חופשי מהשיחה, בלי הגבלת מקום" aria-label="מלל חופשי מהשיחה" value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div><Button type="submit" icon="plus" disabled={adding || !name.trim() || !phone.trim()}>הוספה</Button></div>
         </form>
       </Card>
