@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { channelOf } from '../../lib/source'
 import { useStore } from '../../store/AppStore'
 import { useAuth } from '../../store/AuthStore'
-import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, dueStyle, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
+import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 type Kind = 'client' | 'partner'
@@ -98,6 +98,16 @@ function ExtraFields({ values, onChange, onBlurSave }: { values: Extras; onChang
 }
 
 const statusLabel = (st: Status) => STATUSES.find((x) => x.value === st)?.label ?? st
+/** Alon 25.12: light green frame before the call, dark green after the first call,
+ *  red + narrow row at the bottom for not-relevant. A due follow-up means it is
+ *  time to talk again, so it goes back to the light "before" group on top. */
+type Tone = 'before' | 'after' | 'irrelevant'
+const toneOf = (l: Lead): Tone =>
+  l.status === 'not_relevant' ? 'irrelevant'
+  : (l.status === 'talked' || l.status === 'joined') && !dueState(l.followUpOn, l.status) ? 'after'
+  : 'before'
+const toneRank = (l: Lead) => (toneOf(l) === 'before' ? 0 : toneOf(l) === 'after' ? 1 : 2)
+const TONE_HEADS: Record<Tone, string> = { before: 'לפני שיחה — לדבר', after: 'אחרי שיחה ראשונה', irrelevant: 'לא רלוונטי' }
 const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
 const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
@@ -155,8 +165,21 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
   const due = dueState(lead.followUpOn, lead.status)
   const wa = waNumber(lead.phone)
   const sub = subtitleOf(lead)
+  const tone = toneOf(lead)
+  // Not relevant: one narrow red row (name + reason), expand to see/edit everything.
+  if (tone === 'irrelevant' && !expanded) {
+    return (
+      <article className="lead lead-card tone-irrelevant lead-irrelevant-row">
+        <span className="lead-badge not_relevant">לא רלוונטי</span>
+        <strong className="lead-irrelevant-name">{lead.name}</strong>
+        <span className="lead-irrelevant-reason">{lead.lostReason.trim() || 'בלי סיבה'}</span>
+        {lead.phone && <a className="lead-irrelevant-phone" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Ltr>{lead.phone}</Ltr></a>}
+        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
+      </article>
+    )
+  }
   return (
-    <article className={`lead lead-card ${lead.status}`} style={due ? dueStyle : undefined}>
+    <article className={`lead lead-card ${lead.status} tone-${tone}`}>
       <div className="lead-card-head">
         <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
         <strong className="lead-name">{lead.name}</strong>
@@ -375,7 +398,7 @@ export default function Leads() {
     void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(',')])
-  const shown = [...ofKind].sort((a, b) => dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const shown = [...ofKind].sort((a, b) => toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
 
   if (setupNeeded) {
     return (
@@ -392,6 +415,7 @@ export default function Leads() {
       <div className="leads-head">
         <h2>לקוחות חדשים / לידים</h2>
         <p>כרטיס לכל פנייה · הרחבה לשיחה, עם מלל חופשי בלי הגבלה</p>
+        <p className="lead-legend"><span className="lead-legend-dot before" /> ירוק בהיר — לפני שיחה <span className="lead-legend-dot after" /> ירוק כהה — אחרי שיחה ראשונה <span className="lead-legend-dot irrelevant" /> אדום — לא רלוונטי, למטה</p>
         <div className="lead-chips" role="group" aria-label="סינון מהיר">
           <button type="button" className={`chip ${filter === 'new' ? 'active' : ''}`} onClick={() => setFilter(filter === 'new' ? 'all' : 'new')}>חדשים היום {counts.new ?? 0}</button>
           <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>מעקב היום {dueToday}</button>
@@ -453,7 +477,7 @@ export default function Leads() {
 
       {dueLeads.length > 0 && (
         <div role="alert" style={{ background: '#d92d20', color: '#fff', fontWeight: 700, borderRadius: 12, padding: '10px 16px' }}>
-          🔴 {dueLeads.length} מעקבים להיום או שעברו — הם ראשונים ברשימה, מסומנים באדום. נוצרה גם משימה ב"משימות לטיפול".
+          🔴 {dueLeads.length} מעקבים להיום או שעברו — הם ראשונים ברשימה. נוצרה גם משימה ב"משימות לטיפול".
         </div>
       )}
       <div className="lead-bar">
@@ -468,7 +492,12 @@ export default function Leads() {
 
       {loading ? <p className="muted" role="status">טוענת…</p>
         : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. מוסיפים את הראשונה למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
-        : <div className="lead-list">{shown.map((l) => <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />)}</div>}
+        : <div className="lead-list">{shown.map((l, i) => (
+            <Fragment key={l.id}>
+              {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
+              <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
+            </Fragment>
+          ))}</div>}
     </>
   )
 }
