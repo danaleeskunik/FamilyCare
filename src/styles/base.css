@@ -440,3 +440,26 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
   .mkt-copy-site { width: 100%; }
   .mkt-modal { padding: 14px; }
 }
+
+/* Leads order/colors (Alon 25.12): light green before call, dark green after first call, red narrow not-relevant at bottom */
+.lead-card.tone-before { border: 3px solid #8fd6a4; background: #f4fbf5; }
+.lead-card.tone-after { border: 3px solid #0b6e3f; background: #eef7f0; }
+.lead-card.tone-irrelevant { border: 2px solid #d92d20; background: #fff1f0; opacity: 1; }
+.lead-badge.new, .lead-badge.scheduled { background: #d9f2e0; color: #14663a; }
+.lead-badge.talked, .lead-badge.joined { background: #0b6e3f; color: #fff; }
+.lead-badge.not_relevant { background: #d92d20; color: #fff; }
+.lead-group-head { margin: 14px 2px 0; font-size: 17px; font-weight: 800; }
+.lead-group-head.tone-before { color: #2e9e5b; }
+.lead-group-head.tone-after { color: #0b6e3f; }
+.lead-group-head.tone-irrelevant { color: #b42318; }
+.lead-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; font-weight: 600; }
+.lead-legend-dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.lead-legend-dot.before { background: #d9f2e0; border: 2px solid #8fd6a4; }
+.lead-legend-dot.after { background: #eef7f0; border: 3px solid #0b6e3f; }
+.lead-legend-dot.irrelevant { background: #fff1f0; border: 2px solid #d92d20; }
+.lead-irrelevant-row { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; min-height: 0; }
+.lead-irrelevant-name { font-size: 15px; font-weight: 700; color: #7a271a; white-space: nowrap; }
+.lead-irrelevant-reason { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b42318; font-size: 14px; }
+.lead-irrelevant-phone { color: #7a271a; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.lead-irrelevant-row .lead-expand { padding: 2px 0; font-size: 14px; white-space: nowrap; }
+@media (max-width: 700px) { .lead-irrelevant-phone { display: none; } }
