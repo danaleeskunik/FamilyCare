@@ -399,3 +399,42 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .lead-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--border-card); padding-top: 12px; }
 @media (max-width: 700px) { .lead-pills { margin-inline-start: 0; } .lead-name { font-size: 22px; } }
+
+/* Marketing tab (preview-approved): small cards, click opens large, videos, WhatsApp link */
+.mkt-head h2 { margin: 0; font-size: 34px; color: #173f3a; }
+.mkt-head p { margin: 4px 0 0; color: var(--ink-3); font-size: 16px; }
+.mkt-whatsapp { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #e7f8ef, #e2f4f1); border: 1.5px solid #25d366; box-shadow: var(--shadow-card); }
+.mkt-whatsapp-text { display: flex; flex-direction: column; gap: 5px; min-width: min(520px, 100%); }
+.mkt-whatsapp-text strong { font-size: 19px; color: #14532d; }
+.mkt-whatsapp-text a { font-size: 20px; font-weight: 700; color: #087f5b; text-align: start; overflow-wrap: anywhere; }
+.mkt-whatsapp-text span { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.mkt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mkt-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--brand-action); background: var(--card); color: var(--brand-header); font: 600 14.5px var(--font-ui); cursor: pointer; }
+.mkt-chip span { opacity: .65; font-size: 12.5px; }
+.mkt-chip.on { background: var(--brand-action); color: #fff; }
+.mat-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; }
+.mat-card-small { padding: 12px; }
+.mat-open { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.mat-card-small .mat-thumb { aspect-ratio: 4 / 3; }
+.mat-card-small .mat-thumb img { object-fit: contain; background: #fff; }
+.mat-card-small h3 { font-size: 15.5px; }
+.mat-card-small p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
+.mat-open-hint { color: var(--brand-link); font-size: 12.5px; font-weight: 600; }
+.mat-thumb-video img { object-fit: cover !important; object-position: center; }
+.mat-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 42px; text-shadow: 0 2px 14px rgba(0,0,0,.55); }
+.mat-thumb-soon { display: grid; place-items: center; background: #073f3a; color: #fff; font-weight: 700; }
+.mat-card-soon .mat-open { cursor: default; }
+.mkt-note { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border-radius: 16px; background: #e2f4f1; border: 1px solid var(--border-card); color: #173f3a; }
+.mkt-modal-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 18px; background: rgba(10, 35, 32, .55); overflow: auto; }
+.mkt-modal { width: min(860px, 100%); max-height: calc(100vh - 36px); overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 22px; background: var(--card); box-shadow: 0 24px 70px rgba(0,0,0,.28); }
+.mkt-modal h3 { margin: 0; font-size: 22px; color: #173f3a; }
+.mkt-modal .muted { margin-top: 4px; line-height: 1.55; }
+.mkt-preview { width: 100%; height: min(68vh, 760px); border: 1px solid var(--border-card); border-radius: 14px; background: #fff; }
+.mkt-preview-img { width: 100%; max-height: 68vh; object-fit: contain; border-radius: 14px; background: #fff; }
+.mkt-modal-video { width: min(520px, 100%); }
+.mkt-video { width: 100%; max-height: 68vh; border-radius: 16px; background: #000; }
+@media (max-width: 600px) {
+  .mat-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .mkt-whatsapp-text a { font-size: 17px; }
+  .mkt-modal { padding: 14px; }
+}
