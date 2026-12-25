@@ -115,6 +115,7 @@ type MarketingVideo = { id: string; title: string; text: string; file: string; p
 const VIDEOS: MarketingVideo[] = [
   { id: 'dana-plumber', title: 'דנה והאינסטלטור', text: 'אנחנו תמיד איתכם. נגן, הורד, שלח.', file: 'videos/dana-plumber.mp4', poster: 'videos/dana-plumber.jpg' },
   { id: 'reel-6', title: 'תור לרופא', text: 'נגן, הורד, שלח.', file: 'videos/reel-6.mp4', poster: 'videos/reel-6.jpg' },
+  { id: 'our-turn', title: 'ההורים דאגו לנו כל השנים עכשיו תורינו', text: '27 שניות. נגן, הורד, שלח, העתק.', file: 'videos/our-turn.mp4', poster: 'videos/our-turn.jpg' },
 ]
 
 const SITE_LINK = 'https://myfamilycareclub.com'
@@ -207,16 +208,10 @@ export default function Materials() {
                       <button type="button" className="btn sm" onClick={() => setSelectedVideo(v)}>נגן</button>
                       <a className="btn secondary sm" href={`${import.meta.env.BASE_URL}${v.file}`} download>הורד</a>
                       <a className="btn secondary sm" href={`https://wa.me/?text=${encodeURIComponent(fileHref(v.file))}`} target="_blank" rel="noreferrer">שלח</a>
+                      <button type="button" className="btn secondary sm" onClick={() => void copyText(fileHref(v.file), 'קישור הסרטון הועתק')}>העתק</button>
                     </div>
                   </article>
                 ))}
-                <article className="mat-card mat-card-small mat-card-soon">
-                  <div className="mat-open" aria-label="סרטון חדש בהכנה">
-                    <span className="mat-thumb mat-thumb-soon"><span>סרטון חדש</span></span>
-                    <h3>סרטון חדש</h3>
-                    <p>בהכנה</p>
-                  </div>
-                </article>
               </div>
             ) : (
               <div className="mat-grid">{items.map(materialCard)}</div>
