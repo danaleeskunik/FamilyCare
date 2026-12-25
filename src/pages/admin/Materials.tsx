@@ -117,8 +117,7 @@ const VIDEOS: MarketingVideo[] = [
   { id: 'reel-6', title: 'סרטון שש', text: 'נגן, הורד, שלח.', file: 'videos/reel-6.mp4', poster: 'videos/reel-6.jpg' },
 ]
 
-const WHATSAPP_LINK = 'https://wa.me/972549995858'
-const WHATSAPP_CAPTION = `היי, זה הקישור לוואטסאפ של Family Care. אפשר לכתוב לנו כאן ונדבר:\n${WHATSAPP_LINK}`
+const SITE_LINK = 'https://myfamilycareclub.com'
 
 export default function Materials() {
   const { notify } = useStore()
@@ -163,16 +162,11 @@ export default function Materials() {
         <p>הכול במקום אחד, בלי גלילה ארוכה. לחיצה פותחת גדול.</p>
       </div>
 
-      <section className="mkt-whatsapp" aria-label="קישור וואטסאפ של האתר">
+      <section className="mkt-whatsapp" aria-label="קישור לאתר החברה">
         <div className="mkt-whatsapp-text">
-          <strong>קישור וואטסאפ של האתר, להעברה ללקוחות</strong>
-          <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" dir="ltr">{WHATSAPP_LINK}</a>
-          <span>הכיתובית להעברה: היי, זה הקישור לוואטסאפ של Family Care. אפשר לכתוב לנו כאן ונדבר.</span>
-        </div>
-        <div className="mat-actions">
-          <button type="button" className="btn sm" onClick={() => void copyText(WHATSAPP_LINK, 'קישור הוואטסאפ הועתק')}>העתקת הקישור</button>
-          <button type="button" className="btn secondary sm" onClick={() => void copyText(WHATSAPP_CAPTION, 'הקישור עם הכיתובית הועתק')}>העתקה עם כיתובית</button>
-          <a className="btn secondary sm" href={`https://wa.me/?text=${encodeURIComponent(WHATSAPP_CAPTION)}`} target="_blank" rel="noreferrer">העברה בוואטסאפ</a>
+          <strong>קישור לאתר החברה, להעברה ללקוחות</strong>
+          <a href={SITE_LINK} target="_blank" rel="noreferrer" dir="ltr">{SITE_LINK}</a>
+          <span>הכיתובית להעברה: היי, זה הקישור לאתר של Family Care.</span>
         </div>
       </section>
 
