@@ -162,12 +162,19 @@ export default function Materials() {
         <p>הכול במקום אחד, בלי גלילה ארוכה. לחיצה פותחת גדול.</p>
       </div>
 
-      <section className="mkt-whatsapp" aria-label="קישור לאתר החברה">
+      <section className="mkt-whatsapp" aria-label="קישור לאתר החברה להעתקה">
         <div className="mkt-whatsapp-text">
           <strong>קישור לאתר החברה, להעברה ללקוחות</strong>
-          <a href={SITE_LINK} target="_blank" rel="noreferrer" dir="ltr">{SITE_LINK}</a>
+          <span className="mkt-site-link" dir="ltr">{SITE_LINK}</span>
           <span>הכיתובית להעברה: היי, זה הקישור לאתר של Family Care.</span>
         </div>
+        <button
+          type="button"
+          className="btn mkt-copy-site"
+          onClick={() => copyText(`היי, זה הקישור לאתר של Family Care.\n${SITE_LINK}`, 'הקישור עם הכיתובית הועתק ✓')}
+        >
+          העתקת הקישור לאתר
+        </button>
       </section>
 
       <nav className="mkt-chips" aria-label="סינון שיווק">
