@@ -16,7 +16,7 @@ const TABS = [
   { id: 'leads', to: '/admin/bizdev', label: 'פיתוח עסקי' },
   { id: 'finance', to: '/admin/finance', label: 'כספים' },
   { id: 'finance', to: '/admin/receipts', label: 'חשבוניות' },
-  { id: 'materials', to: '/admin/materials', label: 'חומרים' },
+  { id: 'materials', to: '/admin/materials', label: 'שיווק' },
   { id: 'team', to: '/admin/team', label: 'הרשאות' },
 ]
 
