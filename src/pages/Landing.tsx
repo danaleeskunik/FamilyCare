@@ -269,7 +269,7 @@ export default function Landing() {
         <div className="lp-plans-head reveal">
           <p className="lp-plans-from">החל מ־1,000 ₪ לחודש כולל מע"מ</p>
           <p className="lp-plans-free">פגישת הערכה ראשונה בבית ההורים, בחינם ובלי התחייבות</p>
-          <p className="lp-plans-promo">לקראת השנה החדשה: 10% הנחה בשלושת החודשים הראשונים</p>
+          <p className="lp-plans-promo">לקראת השנה החדשה: 10% הנחה ל־5 המשפחות הראשונות, בשלושת החודשים הראשונים</p>
         </div>
         <div id="plans-grid" className="lp-grid plans">
           {PLANS.map((plan, i) => (
