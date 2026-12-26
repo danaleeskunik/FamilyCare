@@ -129,6 +129,11 @@ function fieldsOf(r: Row): Fields {
   // Already-emailed partners read as "שלחנו הודעה" even before anyone sets the stage.
   if (!extras.stage && r.status === 'new' && /נשלח מייל|נשלחה הודעה|שלחנו הודעה/.test(r.notes ?? '')) extras.stage = 'sent'
   if (!extras.website) extras.website = rawNotes.match(/https?:\/\/[^\s]+/)?.[0] ?? ''
+  const status: EffStatus = extras.stage === 'sent' && r.status === 'new' ? 'sent' : r.status
+  // Waiting on an email reply: follow-up is one week after sending, unless a
+  // manual follow-up date / next step was already set on the record.
+  const sent = status === 'sent' && !bounced(r.notes ?? '') && !replied(r.notes ?? '') ? sentInfo(r.notes ?? '') : null
+  const followUpEmail = sent ? addDays(sent.day, 7) : ''
   return {
     name: r.name, phone: r.phone ?? '',
     email: r.email ?? parsed.email ?? rawNotes.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? '',
@@ -136,8 +141,8 @@ function fieldsOf(r: Row): Fields {
     area: r.area ?? parsed.area ?? '',
     contact_date: r.contact_date ?? parsed.contact_date ?? '',
     audience: r.audience ?? parsed.audience ?? '',
-    notes, next_step: r.next_step ?? parsed.next_step ?? '',
-    follow_up_on: r.follow_up_on ?? '', status: extras.stage === 'sent' && r.status === 'new' ? 'sent' : r.status, extras,
+    notes, next_step: r.next_step || parsed.next_step || (followUpEmail ? 'לשלוח מייל נוסף' : ''),
+    follow_up_on: r.follow_up_on || followUpEmail, status, extras,
   }
 }
 
@@ -175,17 +180,39 @@ const fmtAnyDate = (v: string) => {
   const isoDay = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : ''
   return isoDay ? fmtDate(isoDay) + (iso?.[4] ? `, שעה ${iso[4]}` : '') : v
 }
+/** Sent-email date parsed from the record itself; never invented. */
+function sentInfo(raw: string): { day: string; time: string } | null {
+  const m = raw.match(/(?:נשלח מייל|נשלחה הודעה|שלחנו הודעה|שלחנו מייל|נשלח)[^\n]{0,40}?(\d{4}-\d{2}-\d{2}(?:[T ](\d{2}:\d{2}))?|\d{1,2}[./]\d{1,2}[./]\d{4})/)
+  if (!m) return null
+  const iso = m[1].match(/(\d{4})-(\d{2})-(\d{2})/)
+  const dmy = m[1].match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/)
+  const day = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : ''
+  return day ? { day, time: m[2] ?? '' } : null
+}
+const addDays = (isoDay: string, n: number) => {
+  const d = new Date(`${isoDay}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+const bounced = (raw: string) => /חזר|לא נמסר|bounce|domain not found/i.test(raw)
+const replied = (raw: string) => /ענתה|ענה|השיב|השיבה|התקבלה תשובה/.test(raw)
 /** מה נעשה עד כה — one line on the collapsed card, only from the record itself. */
 function historyOf(r: Row, f: Fields): string {
   const raw = `${r.notes ?? ''} ${f.next_step} ${f.extras.result}`
   const parts: string[] = []
-  const sent = raw.match(/(?:נשלח מייל|נשלחה הודעה|שלחנו הודעה|נשלח)[^\n]{0,40}?(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?|\d{1,2}[./]\d{1,2}[./]\d{4})/)
-  if (/חזר|לא נמסר|bounce|domain not found/i.test(raw)) parts.push('המייל חזר ולא נמסר')
-  else if (sent) parts.push(`נשלח מייל · ${fmtAnyDate(sent[1])}`)
-  else if (f.status === 'sent') parts.push('נשלח מייל')
+  const sent = sentInfo(raw)
+  const waiting = f.status === 'sent' && !bounced(raw) && !replied(raw)
+  if (bounced(raw)) parts.push('המייל חזר ולא נמסר')
+  else if (sent) parts.push(`שלחנו מייל ב${fmtDate(sent.day)}${sent.time ? `, שעה ${sent.time}` : ''}`)
+  else if (f.status === 'sent') parts.push('שלחנו מייל')
   if (f.status === 'talked' || f.status === 'joined') parts.push(f.contact_date ? `דיברנו · ${fmtAnyDate(f.contact_date)}` : 'דיברנו')
   else if (f.status === 'scheduled') parts.push(f.contact_date ? `קבענו לדבר · ${fmtAnyDate(f.contact_date)}` : 'קבענו לדבר')
-  else if (f.status === 'sent' && !/חזר|לא נמסר/.test(raw)) parts.push(/ענתה|ענה|השיב|השיבה|התקבלה תשובה/.test(raw) ? 'התקבלה תשובה' : 'ממתין לתשובה')
+  else if (waiting) {
+    parts.push('ממתינים לתשובה')
+    const next = sent ? addDays(sent.day, 7) : ''
+    if (next) parts.push(`מייל נוסף ב${fmtDate(next)}${next < today() ? ' · הגיע הזמן' : ''}`)
+  }
+  else if (f.status === 'sent' && replied(raw)) parts.push('התקבלה תשובה')
   else if (f.status === 'not_relevant') parts.push('לא רלוונטי')
   else if (parts.length === 0) parts.push('עדיין לא יצרנו קשר')
   if (f.extras.result.trim() && f.status !== 'not_relevant') parts.push(`תוצאה: ${f.extras.result.trim()}`)
@@ -286,11 +313,12 @@ export default function BizDev() {
     await load()
   }
 
-  const dueRows = rows.filter((r) => dueState(r.follow_up_on, r.status))
+  const followOf = (r: Row) => fieldsOf(r).follow_up_on
+  const dueRows = rows.filter((r) => dueState(followOf(r), r.status))
   useEffect(() => {
-    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { name: r.name, phone: r.phone, followUpOn: r.follow_up_on as string, nextStep: f.next_step } }))
+    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { name: r.name, phone: r.phone, followUpOn: f.follow_up_on, nextStep: f.next_step } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dueRows.map((r) => `${r.id}${r.follow_up_on}`).join(',')])
+  }, [dueRows.map((r) => `${r.id}${followOf(r)}`).join(',')])
   const effOf = (r: Row): EffStatus => fieldsOf(r).status
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length }
@@ -298,13 +326,13 @@ export default function BizDev() {
     return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows])
-  const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(r.follow_up_on, r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
+  const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(followOf(r), r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
   const famOf = (r: Row): Family => familyOf(r, fieldsOf(r))
   const base = rows.filter((r) => (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, prio, q])
-  const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) => FAMILIES.indexOf(famOf(a)) - FAMILIES.indexOf(famOf(b)) || toneRank(a) - toneRank(b) || dueRank(a.follow_up_on, a.status) - dueRank(b.follow_up_on, b.status) || (dueRank(a.follow_up_on, a.status) < 2 ? (a.follow_up_on ?? '').localeCompare(b.follow_up_on ?? '') : priorityScore(b) - priorityScore(a)))
+  const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) => FAMILIES.indexOf(famOf(a)) - FAMILIES.indexOf(famOf(b)) || toneRank(a) - toneRank(b) || dueRank(followOf(a), a.status) - dueRank(followOf(b), b.status) || (dueRank(followOf(a), a.status) < 2 ? followOf(a).localeCompare(followOf(b)) : priorityScore(b) - priorityScore(a)))
   return (
     <>
       <div className="leads-head">
