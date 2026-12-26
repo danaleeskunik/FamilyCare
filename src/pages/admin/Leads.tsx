@@ -450,7 +450,7 @@ export default function Leads() {
         </Callout>
       )}
       {!showAddForm ? (
-        <div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button type="button" icon="plus" size="lg" onClick={() => setShowAddForm(true)}>לקוח חדש</Button>
         </div>
       ) : (
