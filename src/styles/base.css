@@ -458,7 +458,8 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-legend-dot.after { background: #eef7f0; border: 3px solid #0b6e3f; }
 .lead-legend-dot.irrelevant { background: #fff1f0; border: 2px solid #d92d20; }
 .lead-irrelevant-row { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; min-height: 0; }
-.lead-irrelevant-name { font-size: 15px; font-weight: 700; color: #7a271a; white-space: nowrap; }
+.lead-irrelevant-name { font-size: 15px; font-weight: 700; color: #7a271a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.lead-irrelevant-row .lead-badge, .lead-irrelevant-row .lead-expand { flex: none; }
 .lead-irrelevant-reason { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b42318; font-size: 14px; }
 .lead-irrelevant-phone { color: #7a271a; font-size: 13px; text-decoration: none; white-space: nowrap; }
 .lead-irrelevant-row .lead-expand { padding: 2px 0; font-size: 14px; white-space: nowrap; }
@@ -475,3 +476,17 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-legend-item { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--border-card); border-radius: 999px; padding: 7px 14px; font-weight: 600; color: var(--ink-2); }
 .leads-head .lead-bar { background: #fff; border: 1px solid var(--border-card); border-radius: 16px; padding: 12px; box-shadow: var(--shadow-card); }
 @media (max-width: 700px) { .leads-title-row h2 { font-size: 26px; } .lead-new-cube { padding: 0 14px; } }
+
+/* BizDev header/cards, Alon order 26.12.2026: same cockpit logic as leads */
+.lead-badge.sent { background: #d9f2e0; color: #14663a; }
+
+/* BizDev density/contrast (visual review 26.12.2026): badge beside the name saves a
+   row per card on the long partner list; meta readable on the tinted card. */
+.biz-card-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.biz-card-head .lead-name { font-size: 24px; }
+.biz-card-head .lead-sub, .biz-card-head .card-meta { flex-basis: 100%; }
+.biz-card-head .card-meta { font-size: 13.5px; color: #475467; line-height: 1.5; }
+.biz-more-inline { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 12px; }
+.biz-more-inline .lead-expand { font-size: 14px; color: var(--ink-3); padding: 2px 0; }
+.lead-list > .lead-group-head:first-child { margin-top: 2px; }
+.lead-pill { min-height: 44px; }
