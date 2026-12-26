@@ -270,6 +270,7 @@ export default function Leads() {
   const [notes, setNotes] = useState('')
   const [extras, setExtras] = useState<Extras>(emptyExtras)
   const [adding, setAdding] = useState(false)
+  const [showAddForm, setShowAddForm] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -309,7 +310,7 @@ export default function Leads() {
     const lead = fromRow(data as Row)
     if (colsMissing) lead.extras = extras
     setLeads((cur) => [lead, ...cur])
-    setName(''); setPhone(''); setNotes(''); setExtras(emptyExtras()); setStatus('new'); setFollowUp('')
+    setName(''); setPhone(''); setNotes(''); setExtras(emptyExtras()); setStatus('new'); setFollowUp(''); setShowAddForm(false)
   }
 
   const update = useCallback(async (id: string, p: Patch) => {
@@ -428,8 +429,13 @@ export default function Leads() {
           <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר.</p>
         </Callout>
       )}
+      {!showAddForm ? (
+        <div>
+          <Button type="button" icon="plus" size="lg" onClick={() => setShowAddForm(true)}>לקוח חדש</Button>
+        </div>
+      ) : (
       <Card flush>
-        <CardHead title="לקוחות חדשים">
+        <CardHead title="לקוח חדש">
           <span className="card-meta">שיחת פתיחה עם משפחה. רק שם ההורה וטלפון חובה, השאר לפי מה שעולה בשיחה.</span>
         </CardHead>
         <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 18px' }}>
@@ -455,9 +461,13 @@ export default function Leads() {
             <ExtraFields values={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
           </div>
           <textarea className="lead-free" rows={4} placeholder="מלל חופשי מהשיחה, בלי הגבלת מקום" aria-label="מלל חופשי מהשיחה" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          <div><Button type="submit" icon="plus" disabled={adding || !name.trim() || !phone.trim()}>הוספה</Button></div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <Button type="submit" icon="plus" disabled={adding || !name.trim() || !phone.trim()}>שמירת לקוח חדש</Button>
+            <Button type="button" variant="secondary" onClick={() => setShowAddForm(false)}>סגירה בלי שמירה</Button>
+          </div>
         </form>
       </Card>
+      )}
 
       {error && <Callout tone="warning" title="משהו לא הצליח">{error}</Callout>}
 
@@ -491,7 +501,7 @@ export default function Leads() {
       </div>
 
       {loading ? <p className="muted" role="status">טוענת…</p>
-        : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. מוסיפים את הראשונה למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
+        : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. לוחצים על כפתור לקוח חדש למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
         : <div className="lead-list">{shown.map((l, i) => (
             <Fragment key={l.id}>
               {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
