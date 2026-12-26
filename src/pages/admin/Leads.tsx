@@ -112,8 +112,8 @@ const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
 const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
 
-function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity, onDelete }: {
-  lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null
+function LeadCard({ lead, onUpdate, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
+  lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
   onNotes: (id: string, text: string, x: Extras) => Promise<void>; onExtras: (id: string, x: Extras, baseNotes: string) => Promise<void>
   onIdentity: (id: string, name: string, phone: string) => Promise<void>; onDelete: (id: string) => void
 }) {
@@ -212,6 +212,7 @@ function LeadCard({ lead, onUpdate, onOpenClient, onNotes, onExtras, onIdentity,
           <div className="lead-card-actions">
             <Button onClick={() => void saveAll()}>שמור עדכון</Button>
             <button type="button" className="lead-pill big" onClick={() => void bookIntro()}>קבע פגישת הכרות חינם</button>
+            {onTransferStaff && <button type="button" className="lead-pill big" onClick={() => onTransferStaff({ ...lead, name: name.trim() || lead.name, phone: phone.trim() || lead.phone, notes, extras })}>העברה למלווים</button>}
             <button type="button" className="lead-pill big" aria-expanded={showFollow} onClick={() => setShowFollow(!showFollow)}>מעקב ▾</button>
             <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : ago(lead.updatedAt)}</span>
           </div>
@@ -339,6 +340,25 @@ export default function Leads() {
       orderer: x.contact_name || l.name, ordererPhone: l.phone ?? '', clientName: l.name,
       address: x.area, mobilityNotes: x.mobility, cognitiveNotes: x.senses_memory, planId: plan,
       intake: JSON.stringify(intake),
+    })
+  }, [openForm])
+
+  /** A lead who turns out to want to be a companion: open the staff form prefilled, field by field. */
+  const transferStaff = useCallback((l: Lead) => {
+    const x = l.extras
+    const summary = [
+      'הועבר מלקוחות חדשים / לידים — מתעניין/ת להיות מלווה.',
+      x.area && `מקום מגורים: ${x.area}`,
+      x.language && `שפה: ${x.language}`,
+      x.why_now && `למה פנו: ${x.why_now}`,
+      x.needs && `מה עלה בשיחה: ${x.needs}`,
+      x.frequency && `תדירות / זמינות: ${x.frequency}`,
+      x.next_step && `צעד הבא: ${x.next_step}`,
+      l.notes,
+    ].filter(Boolean).join('\n')
+    openForm('staff', {
+      name: x.contact_name.trim() || l.name, phone: l.phone ?? '', languages: x.language,
+      email: l.email ?? '', area: x.area, notes: summary,
     })
   }, [openForm])
 
@@ -505,7 +525,7 @@ export default function Leads() {
         : <div className="lead-list">{shown.map((l, i) => (
             <Fragment key={l.id}>
               {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
-              <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
+              <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
             </Fragment>
           ))}</div>}
     </>
