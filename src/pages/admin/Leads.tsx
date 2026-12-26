@@ -429,19 +429,29 @@ export default function Leads() {
     )
   }
 
-  const todayIso = new Date().toLocaleDateString('en-CA')
-  const dueToday = ofKind.filter((l) => l.followUpOn && l.followUpOn <= todayIso && l.status !== 'joined' && l.status !== 'not_relevant').length
   return (
     <>
       <div className="leads-head">
-        <h2>לקוחות חדשים / לידים</h2>
-        <p>כרטיס לכל פנייה · הרחבה לשיחה, עם מלל חופשי בלי הגבלה</p>
-        <p className="lead-legend"><span className="lead-legend-dot before" /> ירוק בהיר — לפני שיחה <span className="lead-legend-dot after" /> ירוק כהה — אחרי שיחה ראשונה <span className="lead-legend-dot irrelevant" /> אדום — לא רלוונטי, למטה</p>
-        <div className="lead-chips" role="group" aria-label="סינון מהיר">
-          <button type="button" className={`chip ${filter === 'new' ? 'active' : ''}`} onClick={() => setFilter(filter === 'new' ? 'all' : 'new')}>חדשים היום {counts.new ?? 0}</button>
-          <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>מעקב היום {dueToday}</button>
-          <button type="button" className={`chip ${filter === 'scheduled' ? 'active' : ''}`} onClick={() => setFilter('scheduled')}>נקבעה הכרות {counts.scheduled ?? 0}</button>
-          <button type="button" className={`chip ${filter === 'not_relevant' ? 'active' : ''}`} onClick={() => setFilter('not_relevant')}>לא רלוונטי {counts.not_relevant ?? 0}</button>
+        <div className="leads-title-row">
+          <h2>לקוחות חדשים</h2>
+          <button type="button" className="lead-new-cube" aria-expanded={showAddForm} onClick={() => setShowAddForm(!showAddForm)}>
+            <span aria-hidden="true">＋</span> לקוח חדש
+          </button>
+        </div>
+        <div className="lead-legend" aria-label="מה אומרים הצבעים">
+          <span className="lead-legend-label">מה אומרים הצבעים</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot before" />ירוק בהיר · לפני שיחה</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot after" />ירוק כהה · אחרי שיחה ראשונה</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot irrelevant" />אדום · לא רלוונטי, למטה</span>
+        </div>
+        <div className="lead-bar">
+          <input className="search" placeholder="חיפוש לקוח: שם, טלפון, עיר או הערות" aria-label="חיפוש לקוח" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="lead-chips" role="group" aria-label="סטטוס הלקוחות">
+            <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>הכול {counts.all}</button>
+            {STATUSES.map((s) => (
+              <button key={s.value} type="button" className={`chip ${filter === s.value ? 'active' : ''}`} aria-pressed={filter === s.value} onClick={() => setFilter(s.value)}>{s.label} {counts[s.value] ?? 0}</button>
+            ))}
+          </div>
         </div>
       </div>
       {colsMissing && (
@@ -449,11 +459,7 @@ export default function Leads() {
           <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר.</p>
         </Callout>
       )}
-      {!showAddForm ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button type="button" icon="plus" size="lg" onClick={() => setShowAddForm(true)}>לקוח חדש</Button>
-        </div>
-      ) : (
+      {showAddForm && (
       <Card flush>
         <CardHead title="לקוח חדש">
           <span className="card-meta">שיחת פתיחה עם משפחה. רק שם ההורה וטלפון חובה, השאר לפי מה שעולה בשיחה.</span>
@@ -491,6 +497,14 @@ export default function Leads() {
 
       {error && <Callout tone="warning" title="משהו לא הצליח">{error}</Callout>}
 
+      {loading ? <p className="muted" role="status">טוענת…</p>
+        : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. לוחצים על כפתור לקוח חדש למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
+        : <div className="lead-list">{shown.map((l, i) => (
+            <Fragment key={l.id}>
+              {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
+              <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
+            </Fragment>
+          ))}</div>}
       {channels.length > 0 && (
         <Card flush>
           <CardHead title="מאיפה מגיעות הפניות" />
@@ -505,29 +519,6 @@ export default function Leads() {
         </Card>
       )}
 
-      {dueLeads.length > 0 && (
-        <div role="alert" style={{ background: '#d92d20', color: '#fff', fontWeight: 700, borderRadius: 12, padding: '10px 16px' }}>
-          🔴 {dueLeads.length} מעקבים להיום או שעברו — הם ראשונים ברשימה. נוצרה גם משימה ב"משימות לטיפול".
-        </div>
-      )}
-      <div className="lead-bar">
-        <input className="search" placeholder="חיפוש לפי שם, טלפון, עיר או הערות" aria-label="חיפוש לקוחות חדשים" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="lead-chips" role="group" aria-label="סינון לפי סטטוס">
-          <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>הכול {counts.all}</button>
-          {STATUSES.map((s) => (
-            <button key={s.value} type="button" className={`chip ${filter === s.value ? 'active' : ''}`} aria-pressed={filter === s.value} onClick={() => setFilter(s.value)}>{s.label} {counts[s.value] ?? 0}</button>
-          ))}
-        </div>
-      </div>
-
-      {loading ? <p className="muted" role="status">טוענת…</p>
-        : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. לוחצים על כפתור לקוח חדש למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
-        : <div className="lead-list">{shown.map((l, i) => (
-            <Fragment key={l.id}>
-              {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
-              <LeadCard key={l.id} lead={l} onUpdate={update} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
-            </Fragment>
-          ))}</div>}
     </>
   )
 }
