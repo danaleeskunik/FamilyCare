@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import StaffAvatar from '../../components/StaffAvatar'
 import { Badge, Button, Card, CardHead, Icon, Ltr, RowActions, StatCard } from '../../components/ui'
 import { useStore } from '../../store/AppStore'
 import { STAFF_STATUS } from '../../data/model'
@@ -26,7 +27,7 @@ export default function Staff() {
             <tbody>
               {staff.map((s) => (
                 <tr key={s.id}>
-                  <td className="name"><Link to={`/admin/staff/${s.id}`} aria-label={`דוח חודשי של ${s.name}`}>{s.name}</Link>{s.email && <div className="card-meta">מחובר/ת לאפליקציה</div>}</td>
+                  <td className="name"><div className="row" style={{ gap: 10 }}><StaffAvatar name={s.name} photo={s.photo} /><div><Link to={`/admin/staff/${s.id}`} aria-label={`דוח חודשי של ${s.name}`}>{s.name}</Link>{s.email && <div className="card-meta">מחובר/ת לאפליקציה</div>}</div></div></td>
                   <td>{(() => { const st = STAFF_STATUS.find((x) => x.value === s.status)!; return <Badge tone={st.tone}>{st.label}</Badge> })()}</td>
                   <td>{s.role}</td>
                   <td>{s.areas}</td>

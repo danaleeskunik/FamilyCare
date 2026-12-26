@@ -156,7 +156,7 @@ export async function loadAll(): Promise<Loaded> {
   const roleLabel = (r: Row) => r.job_title === 'personal_companion' ? 'מלווה אישית'
     : r.job_title === 'social_worker' ? 'עובדת סוציאלית' : r.gender === 'f' ? 'סטודנטית' : 'סטודנט'
   const staff: Staff[] = staffR.map((r) => ({
-    id: r.id, name: r.full_name, role: roleLabel(r),
+    id: r.id, name: r.full_name, role: roleLabel(r), photo: r.photo_path ?? null,
     areas: ((r.staff_regions ?? []) as Row[]).map((x) => one<Row>(x.regions)?.name).filter(Boolean).join(' · '),
     langs: ((r.languages ?? []) as string[]).join(', '),
     regulars: ((r.clients ?? []) as Row[]).map((c) => c.full_name).join(' · ') || '—',

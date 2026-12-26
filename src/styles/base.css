@@ -391,6 +391,11 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-pill.wa { background: #159947; border-color: #159947; color: #fff; }
 .lead-pill.big { padding: 10px 20px; }
 .lead-section { margin: 10px 0 0; font-size: 20px; color: #173f3a; }
+.lead-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 4px 16px; width: 100%; margin: 4px 0; }
+.lead-facts div { min-width: 0; }
+.lead-facts dt { color: var(--ink-3); font-size: 13px; }
+.lead-facts dd { margin: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.lead-known select { border: 0; background: transparent; font: 700 16px var(--font-ui); color: #173f3a; outline: none; padding: 0; width: 100%; }
 .lead-known-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 12px; }
 .lead-known { display: flex; flex-direction: column; gap: 4px; background: #f2f7f5; border: 1px solid #d7e6e0; border-radius: 14px; padding: 12px 16px; color: var(--ink-3); font-size: 14px; font-weight: 600; }
 .lead-known input { border: 0; background: transparent; font: 700 16px var(--font-ui); color: #173f3a; outline: none; padding: 0; width: 100%; }

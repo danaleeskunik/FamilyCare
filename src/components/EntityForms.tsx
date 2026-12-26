@@ -327,9 +327,9 @@ function VendorForm({ editId, initial }: { editId: string | null; initial?: { ve
 }
 
 // ---------------------------------------------------------------- Staff
-/** The companion's photo, shown to the family in the client portal. Uploads right away (existing companions only). */
-function StaffPhoto({ staffId, current, name }: { staffId: string; current: string | null; name: string }) {
-  const { notify } = useStore()
+/** The companion's photo, shown to the family and in the admin screens. Uploads right away (existing companions only). */
+export function StaffPhoto({ staffId, current, name }: { staffId: string; current: string | null; name: string }) {
+  const { notify, reload } = useStore()
   const [path, setPath] = useState(current)
   const [busy, setBusy] = useState(false)
   const pick = async (file: File | undefined) => {
@@ -343,7 +343,7 @@ function StaffPhoto({ staffId, current, name }: { staffId: string; current: stri
     const { error } = await supabase.from('staff_members').update({ photo_path: key }).eq('id', staffId)
     setBusy(false)
     if (error) { console.error('photo save failed', error); notify('התמונה הועלתה אבל לא נשמרה'); return }
-    setPath(key); notify('התמונה עודכנה')
+    setPath(key); notify('התמונה עודכנה'); reload()
   }
   const src = photoUrl(path)
   return (
@@ -352,7 +352,7 @@ function StaffPhoto({ staffId, current, name }: { staffId: string; current: stri
       <label className="btn secondary sm" style={{ cursor: 'pointer' }}>{busy ? 'מעלה…' : path ? 'החלפת תמונה' : 'העלאת תמונה'}
         <input type="file" accept="image/png,image/jpeg" hidden disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
       </label>
-      <span className="card-meta">התמונה מוצגת ללקוחות באזור האישי</span>
+      <span className="card-meta">התמונה מוצגת ללקוחות באזור האישי ובניהול המלווים</span>
     </div>
   )
 }

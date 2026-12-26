@@ -51,6 +51,7 @@ export type Staff = {
   id: string; name: string; role: string; areas: string; langs: string
   regulars: string; hours: string; avail: [Tone, string]
   status: StaffStatus
+  photo: string | null // path in the staff-photos bucket
   regionNames: string[]; email: string | null // email = the login linked to this companion, if any
 }
 

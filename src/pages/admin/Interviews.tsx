@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Button, Callout, Card } from '../../components/ui'
 import InterviewFields from '../../components/InterviewFields'
+import { StaffPhoto } from '../../components/EntityForms'
 import { supabase } from '../../lib/supabase'
 import { cleanAnswers, missingTable } from '../../lib/intake'
 import { useStore } from '../../store/AppStore'
@@ -97,6 +98,7 @@ export function InterviewForm() {
                 <Button size="sm" disabled={busy || loading || !dirty} onClick={() => void save()}>{busy ? 'שומרת…' : 'שמירה'}</Button>
               </div>
             </div>
+            {member && <div style={{ marginTop: 12 }}><StaffPhoto key={member.id} staffId={member.id} current={member.photo} name={member.name} /></div>}
             {note && <p role="status" style={{ marginTop: 10, fontWeight: 600, color: note.ok ? 'var(--success)' : 'var(--danger)' }}>{note.text}</p>}
           </Card>
           {!loading && <InterviewFields values={values} onChange={(k, v) => { setValues((cur) => ({ ...cur, [k]: v })); setDirty(true) }} />}

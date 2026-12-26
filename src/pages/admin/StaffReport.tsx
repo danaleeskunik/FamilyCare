@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import StaffAvatar from '../../components/StaffAvatar'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge, Button, Callout, Card, Empty, Icon, Ltr, StatCard, money } from '../../components/ui'
@@ -63,6 +64,7 @@ export default function StaffReport() {
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div className="row" style={{ gap: 10 }}>
           <Link to="/admin/staff" className="btn secondary sm"><Icon name="chevron-right" size={16} />למלווים</Link>
+          <StaffAvatar name={member.name} photo={member.photo} size={52} />
           <div>
             <div style={{ font: '800 20px var(--font-ui)' }}>{member.name}</div>
             <div className="card-meta">{member.role} · {member.areas}{member.email ? ' · מחובר/ת לאפליקציה' : ' · עוד לא חובר/ה לאפליקציה'}</div>

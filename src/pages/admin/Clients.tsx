@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import StaffAvatar from '../../components/StaffAvatar'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, CardHead, Ltr, RowActions, StatCard } from '../../components/ui'
 import { useStore } from '../../store/AppStore'
@@ -28,6 +29,11 @@ async function exportClientsCsv(): Promise<number> {
   a.click()
   URL.revokeObjectURL(a.href)
   return lines.length - 1
+}
+
+function CompanionCell({ id, name }: { id: string | null; name: string }) {
+  const { staff } = useStore()
+  return <span className="row" style={{ gap: 8 }}><StaffAvatar name={name} photo={staff.find((x) => x.id === id)?.photo ?? null} size={30} />{name}</span>
 }
 
 export default function Clients() {
@@ -66,7 +72,7 @@ export default function Clients() {
                   <td>{c.area}</td>
                   <td><Badge tone={c.plan[0]}>{c.plan[1]}</Badge></td>
                   <td><Ltr>{c.used}</Ltr></td>
-                  <td>{c.companion ?? <span style={{ color: 'var(--danger)', fontWeight: 500 }}>אין מלווה קבועה</span>}</td>
+                  <td>{c.companion ? <CompanionCell id={c.companionId} name={c.companion} /> : <span style={{ color: 'var(--danger)', fontWeight: 500 }}>אין מלווה קבועה</span>}</td>
                   <td>{c.orderer}</td>
                   <td>{c.next}</td>
                   <td><RowActions what={`הלקוח/ה ${c.name}`} onEdit={() => openForm('client', { id: c.id })} onDelete={() => askDelete('client', c.id)} /></td>

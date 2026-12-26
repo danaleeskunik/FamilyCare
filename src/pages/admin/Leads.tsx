@@ -15,6 +15,8 @@ const EXTRA = [
   { key: 'contact_name', label: 'שם הפונה', ph: 'מי פנה אלינו' },
   { key: 'contact_relation', label: 'קרבה להורה', ph: 'בן / בת / בן זוג / אחר' },
   { key: 'area', label: 'מקום מגורים / עיר', ph: 'עיר ושכונה' },
+  { key: 'term', label: 'קבוע או קצר טווח', ph: '', options: ['קבוע', 'קצר טווח'] },
+  { key: 'budget_ok', label: 'התקציב מתאים?', ph: '', options: ['מתאים', 'לא מתאים'] },
   { key: 'language', label: 'שפה', ph: 'עברית / רוסית / אנגלית…' },
   { key: 'mobility', label: 'מוגבלויות / ניידות', ph: 'הולך לבד / מקל / הליכון / מדרגות' },
   { key: 'senses_memory', label: 'שמיעה / ראייה / זיכרון', ph: 'ברמה כללית בלבד' },
@@ -23,13 +25,27 @@ const EXTRA = [
   { key: 'frequency', label: 'תדירות רצויה', ph: 'כמה ביקורים בשבוע, אורך, ימים' },
   { key: 'parent_consents', label: 'ההורה יודע ומסכים?', ph: 'יודע ומסכים / יודע, מהסס / עוד לא יודע' },
   { key: 'payer', label: 'מי משלם', ph: 'הבן / הבת / ההורה / מתחלקים' },
-  { key: 'plan_fit', label: 'תקציב / מסלול מתאים', ph: 'הכרות ₪1,000 / Business / Platinum…' },
+  { key: 'plan_fit', label: 'מסלול מתאים', ph: 'הכרות ₪1,000 / Business / Platinum…' },
   { key: 'start_when', label: 'מתי להתחיל', ph: 'מיד / תאריך / אחרי אירוע' },
   { key: 'next_step', label: 'מה הצעד הבא', ph: 'ראיון בבית, שליחת הצעה…' },
 ] as const
 type ExtraKey = (typeof EXTRA)[number]['key']
 type Extras = Record<ExtraKey, string>
 const emptyExtras = (): Extras => Object.fromEntries(EXTRA.map((f) => [f.key, ''])) as Extras
+/** Columns added by migration 0053; until it runs they are kept as labelled lines in notes. */
+const NEW_KEYS: ExtraKey[] = ['term', 'budget_ok']
+/** Old labels that may still appear in packed notes. */
+const OLD_LABELS: Record<string, ExtraKey> = { 'תקציב / מסלול מתאים': 'plan_fit' }
+const packNotes = (x: Extras, base: string, keys: ExtraKey[]) =>
+  [base, ...EXTRA.filter((f) => keys.includes(f.key) && x[f.key].trim()).map((f) => `${f.label}: ${x[f.key].trim()}`)].filter(Boolean).join('\n')
+/** What to write for the opening-call fields and the free text, according to which columns exist. */
+function leadPayload(x: Extras, base: string, colsMissing: boolean, newMissing: boolean) {
+  const packed = colsMissing ? EXTRA.map((f) => f.key) : newMissing ? NEW_KEYS : []
+  return {
+    notes: packNotes(x, base.trim(), packed),
+    ...Object.fromEntries(EXTRA.filter((f) => !packed.includes(f.key)).map((f) => [f.key, x[f.key].trim() || null])),
+  }
+}
 
 type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string; extras: Extras }
 type Patch = Partial<{ status: Status; follow_up_on: string | null; lost_reason: string | null }>
@@ -50,7 +66,7 @@ const fromRow = (r: Row): Lead => {
   const kept: string[] = []
   for (const line of (r.notes ?? '').split('\n')) {
     const m = line.match(/^([^:]{2,45}):\s*(.+)$/)
-    const field = m ? EXTRA.find((f) => f.label === m[1].trim()) : undefined
+    const field = m ? EXTRA.find((f) => f.label === m[1].trim() || f.key === OLD_LABELS[m[1].trim()]) : undefined
     if (field && m) { extras[field.key] = m[2].trim(); continue }
     kept.push(line)
   }
@@ -90,7 +106,12 @@ function ExtraFields({ values, onChange, onBlurSave }: { values: Extras; onChang
     <div className="lead-known-grid">
       {EXTRA.map((f) => (
         <label key={f.key} className="lead-known">{f.label}
-          <input placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} onBlur={() => onBlurSave?.()} />
+          {'options' in f ? (
+            <select aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} onBlur={() => onBlurSave?.()}>
+              <option value="">עוד לא ידוע</option>
+              {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          ) : <input placeholder={f.ph} aria-label={f.label} value={values[f.key]} onChange={(e) => onChange(f.key, e.target.value)} onBlur={() => onBlurSave?.()} />}
         </label>
       ))}
     </div>
@@ -184,7 +205,16 @@ function LeadCard({ lead, onUpdate, onOpenClient, onTransferStaff, onNotes, onEx
         <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
         <strong className="lead-name">{lead.name}</strong>
         {sub && <span className="lead-sub">{sub}</span>}
-        {(extras.area || extras.contact_name) && <span className="card-meta">{[extras.contact_name && `פונה: ${extras.contact_name}${extras.contact_relation ? ` (${extras.contact_relation})` : ''}`, extras.area].filter(Boolean).join(' · ')}</span>}
+        <dl className="lead-facts">
+          {([
+            ['עיר ההורה', lead.extras.area],
+            ['מי פנה', [lead.extras.contact_name, lead.extras.contact_relation].filter(Boolean).join(', ')],
+            ['טווח', lead.extras.term],
+            ['תקציב', lead.extras.budget_ok],
+            ['נקבעה שיחה', lead.followUpOn ? `כן, ${fmtDay(lead.followUpOn)}` : lead.status === 'scheduled' ? 'כן' : 'לא'],
+            ['הצעד הבא', lead.extras.next_step],
+          ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
+        </dl>
       </div>
       <div className="lead-card-row">
         <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -261,6 +291,7 @@ export default function Leads() {
   const [loading, setLoading] = useState(true)
   const [setupNeeded, setSetupNeeded] = useState(false)
   const [colsMissing, setColsMissing] = useState(false)
+  const [newMissing, setNewMissing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | Status>('all')
   const [q, setQ] = useState('')
@@ -288,28 +319,24 @@ export default function Leads() {
           const probe = await supabase.from('leads').select('contact_name').limit(1)
           if (probe.error) setColsMissing(true)
         }
+        if (list.length > 0 ? !('term' in list[0]) : !!(await supabase.from('leads').select('term').limit(1)).error) setNewMissing(true)
       }
       setLoading(false)
     })()
     return () => { alive = false }
   }, [])
 
-  const packNotes = (x: Extras, base: string) =>
-    [base, ...EXTRA.filter((f) => x[f.key].trim()).map((f) => `${f.label}: ${x[f.key].trim()}`)].filter(Boolean).join('\n')
-
   const add = async (ev: React.FormEvent) => {
     ev.preventDefault()
     if (!name.trim() || !phone.trim()) return
     setAdding(true); setError(null)
     const base = { name: name.trim(), phone: phone.trim(), kind: 'client', status, follow_up_on: followUp || null }
-    const payload = colsMissing
-      ? { ...base, notes: packNotes(extras, notes.trim()) }
-      : { ...base, notes: notes.trim(), ...Object.fromEntries(EXTRA.map((f) => [f.key, extras[f.key].trim() || null])) }
+    const payload = { ...base, ...leadPayload(extras, notes, colsMissing, newMissing) }
     const { data, error: e } = await supabase.from('leads').insert(payload).select('*').single()
     setAdding(false)
     if (e || !data) { setError('לא הצלחנו להוסיף. אפשר לנסות שוב.'); return }
     const lead = fromRow(data as Row)
-    if (colsMissing) lead.extras = extras
+    lead.extras = extras
     setLeads((cur) => [lead, ...cur])
     setName(''); setPhone(''); setNotes(''); setExtras(emptyExtras()); setStatus('new'); setFollowUp(''); setShowAddForm(false)
   }
@@ -334,7 +361,7 @@ export default function Leads() {
       orderer_phone: l.phone ?? '', orderer_relation: x.contact_relation, why_now: x.why_now,
       knows_about_us: x.parent_consents, visits_week: x.frequency, mobility: x.mobility,
       sum_plan: x.plan_fit, meet_parent: x.start_when,
-      typical_week: [x.needs && `מה צריך מהמלווה: ${x.needs}`, x.language && `שפה: ${x.language}`, x.senses_memory && `שמיעה/ראייה/זיכרון: ${x.senses_memory}`, x.payer && `מי משלם: ${x.payer}`, l.notes].filter(Boolean).join('\n'),
+      typical_week: [x.needs && `מה צריך מהמלווה: ${x.needs}`, x.language && `שפה: ${x.language}`, x.senses_memory && `שמיעה/ראייה/זיכרון: ${x.senses_memory}`, x.payer && `מי משלם: ${x.payer}`, x.term && `טווח: ${x.term}`, x.budget_ok && `תקציב: ${x.budget_ok}`, l.notes].filter(Boolean).join('\n'),
     }
     openForm('client', {
       orderer: x.contact_name || l.name, ordererPhone: l.phone ?? '', clientName: l.name,
@@ -363,22 +390,19 @@ export default function Leads() {
   }, [openForm])
 
   const saveNotes = useCallback(async (id: string, text: string, x: Extras) => {
-    const packed = colsMissing ? packNotes(x, text.trim()) : text
-    const { error: e } = await supabase.from('leads').update({ notes: packed }).eq('id', id)
+    const { error: e } = await supabase.from('leads').update({ notes: leadPayload(x, text, colsMissing, newMissing).notes }).eq('id', id)
     if (e) setError('לא הצלחנו לשמור את תוכן השיחה.')
     else setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, notes: text, extras: x, updatedAt: new Date().toISOString() } : l)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colsMissing])
+  }, [colsMissing, newMissing])
 
   const saveExtras = useCallback(async (id: string, x: Extras, baseNotes: string) => {
     setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, extras: x, updatedAt: new Date().toISOString() } : l)))
-    const payload = colsMissing
-      ? { notes: packNotes(x, baseNotes.trim()) }
-      : Object.fromEntries(EXTRA.map((f) => [f.key, x[f.key].trim() || null]))
+    const payload = leadPayload(x, baseNotes, colsMissing, newMissing)
     const { error: e } = await supabase.from('leads').update(payload).eq('id', id)
     if (e) setError('לא הצלחנו לשמור את פרטי השיחה.')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colsMissing])
+  }, [colsMissing, newMissing])
 
   const saveIdentity = useCallback(async (id: string, name: string, phone: string) => {
     const { error: e } = await supabase.from('leads').update({ name, phone: phone.trim() || null }).eq('id', id)
