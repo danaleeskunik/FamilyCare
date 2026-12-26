@@ -495,3 +495,19 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-more-inline .lead-expand { font-size: 14px; color: var(--ink-3); padding: 2px 0; }
 .lead-list > .lead-group-head:first-child { margin-top: 2px; }
 .lead-pill { min-height: 44px; }
+
+/* BizDev cockpit by families: top beam = title/colours/search/status/families,
+   centre = grouped cards, click expands one card only. */
+.biz-families { display: flex; flex-wrap: wrap; gap: 8px; background: #fff; border: 1px solid var(--border-card); border-radius: 16px; padding: 12px; box-shadow: var(--shadow-card); }
+.biz-family-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 16px; border: 2px solid #cfe3de; border-radius: 14px; background: #f4f9f8; color: #14312e; font: 700 17px var(--font-ui); cursor: pointer; }
+.biz-family-chip b { background: #e3efec; color: #084f4f; border-radius: 999px; min-width: 30px; padding: 2px 8px; text-align: center; font-size: 15px; }
+.biz-family-chip.active { background: #084f4f; border-color: #084f4f; color: #fff; }
+.biz-family-chip.active b { background: #12a5a0; color: #fff; }
+.biz-family-chip:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.biz-family-head { display: flex; align-items: center; gap: 10px; margin: 22px 2px 0; font-size: 22px; font-weight: 800; color: #084f4f; }
+.biz-family-head span { background: #e3efec; color: #084f4f; border-radius: 999px; min-width: 34px; padding: 2px 10px; text-align: center; font-size: 16px; }
+.biz-family-head::after { content: ''; flex: 1; border-top: 2px solid #cfe3de; }
+.biz-family-tag { background: #fff; border: 1px solid #cfe3de; color: #52706b; border-radius: 999px; padding: 3px 12px; font-size: 14px; font-weight: 700; }
+.biz-history { flex-basis: 100%; font-size: 18px; line-height: 1.5; color: #14312e; }
+.biz-history b { color: #084f4f; }
+@media (max-width: 700px) { .biz-families { flex-wrap: nowrap; overflow-x: auto; } .biz-family-chip { flex: none; } .biz-history { font-size: 17px; } }

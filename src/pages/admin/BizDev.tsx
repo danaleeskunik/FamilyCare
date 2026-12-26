@@ -22,8 +22,33 @@ const toneOf = (st: EffStatus, due: boolean): Tone =>
   st === 'not_relevant' ? 'irrelevant'
   : (st === 'talked' || st === 'joined') && !due ? 'after'
   : 'before'
-const TONE_HEADS: Record<Tone, string> = { before: 'לפני שיחה — ליצור קשר', after: 'אחרי שיחה', irrelevant: 'לא רלוונטי' }
-const ORG_TYPES = ['מפנה', 'דיור מוגן', 'קאנטרי', 'עירייה', 'מעסיק', 'פמילי אופיס', 'קהילה', 'אחר']
+const ORG_TYPES = ['עורכי דין', 'ביטוח', 'בתי אבות / דיור מוגן', 'יועצי גיל שלישי', 'רופאים', 'משרדי משפחות / נאמנות', 'קהילה ומועדונים', 'מעסיקים וארגונים', 'מפנה', 'דיור מוגן', 'קאנטרי', 'עירייה', 'מעסיק', 'פמילי אופיס', 'קהילה', 'אחר']
+/** Families (משפחות) — the cockpit's top navigation. Derived from the existing
+ *  record (org_type / name / area / audience / notes); nothing is rewritten. */
+const FAMILIES = ['עורכי דין', 'ביטוח', 'בתי אבות / דיור מוגן', 'יועצי גיל שלישי', 'רופאים', 'משרדי משפחות / נאמנות', 'קהילה ומועדונים', 'מעסיקים וארגונים', 'אחרים'] as const
+type Family = (typeof FAMILIES)[number]
+function familyOf(r: Row, f: Fields): Family {
+  if ((FAMILIES as readonly string[]).includes(f.org_type)) return f.org_type as Family
+  if (f.org_type === 'דיור מוגן') return 'בתי אבות / דיור מוגן'
+  if (f.org_type === 'פמילי אופיס') return 'משרדי משפחות / נאמנות'
+  if (['קהילה', 'קאנטרי', 'עירייה'].includes(f.org_type)) return 'קהילה ומועדונים'
+  if (f.org_type === 'מעסיק') return 'מעסיקים וארגונים'
+  // Head (name/area) decides first: a consultant whose notes mention דיור מוגן
+  // is still a consultant. Notes are only a fallback.
+  const head = `${r.name} ${f.area}`.toLowerCase()
+  const body = `${f.audience} ${r.notes ?? ''}`.toLowerCase()
+  const pick = (t: string): Family | null =>
+    /עו"ד|עורך דין|עורכת דין|משרד עורכי|דיני זקנה|נוטריון/.test(t) ? 'עורכי דין'
+    : /ד"ר|רופא|גריאטר|פסיכוגריאטר|מרפא|אחות פרטית|הומדיקל/.test(t) ? 'רופאים'
+    : /גרונטולוג|יועץ|ייעוץ|מיצוי זכויות|עו"ס|ניהול טיפול/.test(t) ? 'יועצי גיל שלישי'
+    : /בית אבות|בתי אבות|דיור מוגן|בית דיור/.test(t) ? 'בתי אבות / דיור מוגן'
+    : /פמילי אופיס|family office|נאמנות|trust|בנקאות פרטית|בנק פרטי|wealth|ניהול עושר/.test(t) ? 'משרדי משפחות / נאמנות'
+    : /ביטוח|פנסי|תכנון פרישה|הפניקס/.test(t) ? 'ביטוח'
+    : /מועדון|קאנטרי|קהיל|עירי|מתנ"ס|מרכז יום/.test(t) ? 'קהילה ומועדונים'
+    : /מעסיק|רילוקיישן|relocation|משאבי אנוש/.test(t) ? 'מעסיקים וארגונים'
+    : null
+  return pick(head) ?? pick(body) ?? 'אחרים'
+}
 const SEND_OPTIONS = ['', 'לשלוח פלייר', 'לשלוח וואן-פייג׳ר', 'לשלוח פלייר ווואן-פייג׳ר', 'נשלח', 'לא צריך']
 
 /** Call fields that have no DB column yet. They are stored as labelled lines at the
@@ -143,6 +168,29 @@ const fmtDate = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso
     : `${d.toLocaleDateString('he-IL', { weekday: 'long' })} ${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
 }
+/** Any stored date shape -> weekday + date (+ time when stored). Never invents. */
+const fmtAnyDate = (v: string) => {
+  const iso = v.match(/(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/)
+  const dmy = v.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/)
+  const isoDay = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : ''
+  return isoDay ? fmtDate(isoDay) + (iso?.[4] ? `, שעה ${iso[4]}` : '') : v
+}
+/** מה נעשה עד כה — one line on the collapsed card, only from the record itself. */
+function historyOf(r: Row, f: Fields): string {
+  const raw = `${r.notes ?? ''} ${f.next_step} ${f.extras.result}`
+  const parts: string[] = []
+  const sent = raw.match(/(?:נשלח מייל|נשלחה הודעה|שלחנו הודעה|נשלח)[^\n]{0,40}?(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?|\d{1,2}[./]\d{1,2}[./]\d{4})/)
+  if (/חזר|לא נמסר|bounce|domain not found/i.test(raw)) parts.push('המייל חזר ולא נמסר')
+  else if (sent) parts.push(`נשלח מייל · ${fmtAnyDate(sent[1])}`)
+  else if (f.status === 'sent') parts.push('נשלח מייל')
+  if (f.status === 'talked' || f.status === 'joined') parts.push(f.contact_date ? `דיברנו · ${fmtAnyDate(f.contact_date)}` : 'דיברנו')
+  else if (f.status === 'scheduled') parts.push(f.contact_date ? `קבענו לדבר · ${fmtAnyDate(f.contact_date)}` : 'קבענו לדבר')
+  else if (f.status === 'sent' && !/חזר|לא נמסר/.test(raw)) parts.push(/ענתה|ענה|השיב|השיבה|התקבלה תשובה/.test(raw) ? 'התקבלה תשובה' : 'ממתין לתשובה')
+  else if (f.status === 'not_relevant') parts.push('לא רלוונטי')
+  else if (parts.length === 0) parts.push('עדיין לא יצרנו קשר')
+  if (f.extras.result.trim() && f.status !== 'not_relevant') parts.push(`תוצאה: ${f.extras.result.trim()}`)
+  return parts.join(' · ')
+}
 const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
 
 export default function BizDev() {
@@ -156,6 +204,8 @@ export default function BizDev() {
   const [filter, setFilter] = useState<'all' | EffStatus>('all')
   const [showAddForm, setShowAddForm] = useState(false)
   const [showMore, setShowMore] = useState(false)
+  const [family, setFamily] = useState<'all' | Family>('all')
+  const [openId, setOpenId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', status: 'new', extras: emptyExtras() })
   const [form, setForm] = useState<Fields>(blank)
@@ -249,7 +299,12 @@ export default function BizDev() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows])
   const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(r.follow_up_on, r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
-  const shown = rows.filter((r) => (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => toneRank(a) - toneRank(b) || dueRank(a.follow_up_on, a.status) - dueRank(b.follow_up_on, b.status) || (dueRank(a.follow_up_on, a.status) < 2 ? (a.follow_up_on ?? '').localeCompare(b.follow_up_on ?? '') : priorityScore(b) - priorityScore(a)))
+  const famOf = (r: Row): Family => familyOf(r, fieldsOf(r))
+  const base = rows.filter((r) => (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, filter, prio, q])
+  const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) => FAMILIES.indexOf(famOf(a)) - FAMILIES.indexOf(famOf(b)) || toneRank(a) - toneRank(b) || dueRank(a.follow_up_on, a.status) - dueRank(b.follow_up_on, b.status) || (dueRank(a.follow_up_on, a.status) < 2 ? (a.follow_up_on ?? '').localeCompare(b.follow_up_on ?? '') : priorityScore(b) - priorityScore(a)))
   return (
     <>
       <div className="leads-head">
@@ -277,6 +332,12 @@ export default function BizDev() {
               <button key={x.value} type="button" className={`chip ${filter === x.value ? 'active' : ''}`} aria-pressed={filter === x.value} onClick={() => setFilter(x.value)}>{x.label} {counts[x.value] ?? 0}</button>
             ))}
           </div>
+        </div>
+        <div className="biz-families" role="group" aria-label="משפחות פיתוח עסקי">
+          <button type="button" className={`biz-family-chip ${family === 'all' ? 'active' : ''}`} aria-pressed={family === 'all'} onClick={() => { setFamily('all'); setOpenId(null) }}>הכול <b>{base.length}</b></button>
+          {FAMILIES.filter((fm) => (famCounts[fm] ?? 0) > 0).map((fm) => (
+            <button key={fm} type="button" className={`biz-family-chip ${family === fm ? 'active' : ''}`} aria-pressed={family === fm} onClick={() => { setFamily(fm); setOpenId(null) }}>{fm} <b>{famCounts[fm]}</b></button>
+          ))}
         </div>
         {showMore && (
           <div className="lead-bar">
@@ -328,12 +389,12 @@ export default function BizDev() {
         : (
           <div className="lead-list">
             {shown.map((r, i) => {
-              const t = toneOf(effOf(r), !!dueState(r.follow_up_on, r.status))
-              const prev = i > 0 ? toneOf(effOf(shown[i - 1]), !!dueState(shown[i - 1].follow_up_on, shown[i - 1].status)) : null
+              const fm = famOf(r)
+              const prev = i > 0 ? famOf(shown[i - 1]) : null
               return (
                 <Fragment key={r.id}>
-                  {t !== prev && <h3 className={`lead-group-head tone-${t}`}>{TONE_HEADS[t]} · {shown.filter((x) => toneOf(effOf(x), !!dueState(x.follow_up_on, x.status)) === t).length}</h3>}
-                  <BizCard row={r} onSave={saveCard} onDelete={remove} />
+                  {fm !== prev && <h3 className="biz-family-head">{fm} <span>{shown.filter((x) => famOf(x) === fm).length}</span></h3>}
+                  <BizCard row={r} family={fm} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} />
                 </Fragment>
               )
             })}
@@ -396,12 +457,12 @@ function FieldGrid({ f, onChange, onBlurSave }: {
   )
 }
 
-function BizCard({ row, onSave, onDelete }: {
-  row: Row; onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void
+function BizCard({ row, family, open, onToggle, onSave, onDelete }: {
+  row: Row; family: Family; open: boolean; onToggle: () => void
+  onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void
 }) {
   const [f, setF] = useState<Fields>(() => fieldsOf(row))
-  const [open, setOpen] = useState(false)
-  const [expanded, setExpanded] = useState(row.status !== 'not_relevant')
+  const expanded = open
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const wa = waNumber(f.phone || null)
@@ -415,28 +476,31 @@ function BizCard({ row, onSave, onDelete }: {
   const due = dueState(f.follow_up_on, f.status === 'sent' ? 'new' : f.status)
   const tone = toneOf(f.status, !!due)
   const reason = f.extras.result || f.extras.objection
+  const history = historyOf(row, f)
   if (f.status === 'not_relevant' && !expanded) {
     return (
       <article className="lead lead-card tone-irrelevant lead-irrelevant-row">
         <span className="lead-badge not_relevant">לא רלוונטי</span>
         <strong className="lead-irrelevant-name">{f.name}</strong>
-        <span className="lead-irrelevant-reason">{reason.trim() || 'בלי סיבה'}</span>
+        <span className="lead-irrelevant-reason">{history}{reason.trim() ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
-        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
+        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
       </article>
     )
   }
-  const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.org_type, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`, f.next_step && `צעד הבא: ${f.next_step}`, f.follow_up_on && !due && `מעקב: ${fmtDate(f.follow_up_on)}`].filter(Boolean).join(' · ')
+  const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`, f.next_step && `צעד הבא: ${f.next_step}`, f.follow_up_on && !due && `מעקב: ${fmtDate(f.follow_up_on)}`].filter(Boolean).join(' · ')
   return (
     <article className={`lead lead-card ${f.status} tone-${tone}`}>
       <div className="lead-card-head biz-card-head">
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
+        <span className="biz-family-tag">{family}</span>
         <strong className="lead-name">{f.name}</strong>
+        <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
         {f.notes && <span className="lead-sub">{f.notes}</span>}
         <span className="card-meta">{meta}</span>
       </div>
       <div className="lead-card-row">
-        <button type="button" className="lead-expand" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'סגור ▴' : 'הרחב ועריכה ▾'}</button>
+        <button type="button" className="lead-expand" aria-expanded={open} onClick={onToggle}>{open ? 'סגור ▴' : 'הרחב ועריכה ▾'}</button>
         {due && <span style={duePillStyle}>{dueLabel(due)}{f.follow_up_on ? ` · ${fmtDate(f.follow_up_on)}` : ''}</span>}
         <span className="lead-pills">
           {f.phone && <a className="lead-pill" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
@@ -459,7 +523,7 @@ function BizCard({ row, onSave, onDelete }: {
           <div className="lead-card-foot">
             <Button size="sm" onClick={() => void save()}>שמירת עריכה</Button>
             {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
-            {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setExpanded(false) }}>צמצום</Button>}
+            {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={onToggle}>צמצום</Button>}
             <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : 'נשמר גם ביציאה מהשדה'}</span>
             {confirming ? (
               <span className="lead-confirm">
