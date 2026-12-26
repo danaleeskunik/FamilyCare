@@ -1,17 +1,28 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
-import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, dueStyle, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
+import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
+/** "שלחנו הודעה" is a stage packed in notes (no DB column / constraint change needed). */
+type EffStatus = Status | 'sent'
 type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null }
 
-const STATUSES: { value: Status; label: string }[] = [
-  { value: 'new', label: 'חדש' }, { value: 'talked', label: 'דיברנו' },
-  { value: 'scheduled', label: 'קבענו לדבר' }, { value: 'joined', label: 'נסגר / שותף' },
-  { value: 'not_relevant', label: 'לא רלוונטי' },
+const STATUSES: { value: EffStatus; label: string }[] = [
+  { value: 'new', label: 'חדש' }, { value: 'sent', label: 'שלחנו הודעה' },
+  { value: 'talked', label: 'דיברנו' }, { value: 'scheduled', label: 'קבענו לדבר' },
+  { value: 'joined', label: 'נסגר / שותף' }, { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
+const statusLabel = (st: EffStatus) => STATUSES.find((x) => x.value === st)?.label ?? st
+/** Cockpit colours, same logic as leads: light green before we talked (new / message
+ *  sent, waiting), dark green after a talk, red narrow row at the bottom. */
+type Tone = 'before' | 'after' | 'irrelevant'
+const toneOf = (st: EffStatus, due: boolean): Tone =>
+  st === 'not_relevant' ? 'irrelevant'
+  : (st === 'talked' || st === 'joined') && !due ? 'after'
+  : 'before'
+const TONE_HEADS: Record<Tone, string> = { before: 'לפני שיחה — ליצור קשר', after: 'אחרי שיחה', irrelevant: 'לא רלוונטי' }
 const ORG_TYPES = ['מפנה', 'דיור מוגן', 'קאנטרי', 'עירייה', 'מעסיק', 'פמילי אופיס', 'קהילה', 'אחר']
 const SEND_OPTIONS = ['', 'לשלוח פלייר', 'לשלוח וואן-פייג׳ר', 'לשלוח פלייר ווואן-פייג׳ר', 'נשלח', 'לא צריך']
 
@@ -26,9 +37,9 @@ const EXTRA = [
   { key: 'objection', label: 'התנגדות / חסם', ph: 'מה עוצר אותם' },
   { key: 'result', label: 'תוצאה', ph: 'איך הסתיימה השיחה' },
 ] as const
-type ExtraKey = (typeof EXTRA)[number]['key'] | 'send_material'
+type ExtraKey = (typeof EXTRA)[number]['key'] | 'send_material' | 'stage'
 type Extras = Record<ExtraKey, string>
-const emptyExtras = (): Extras => ({ contact_person: '', website: '', need: '', objection: '', result: '', send_material: '' })
+const emptyExtras = (): Extras => ({ contact_person: '', website: '', need: '', objection: '', result: '', send_material: '', stage: '' })
 
 /** Labels that may appear as structured lines in notes (seeded / pre-migration rows). */
 const NOTE_LABELS: Record<string, string> = {
@@ -36,13 +47,13 @@ const NOTE_LABELS: Record<string, string> = {
   'תאריך שיחה': 'contact_date', 'עדיפות': '_priority',
   'איש קשר ותפקיד': 'contact_person', 'אתר': 'website',
   'מה הם צריכים / אפשרות שיתוף פעולה': 'need', 'התנגדות / חסם': 'objection',
-  'לשלוח חומר': 'send_material', 'תוצאה': 'result', 'מייל': 'email',
+  'לשלוח חומר': 'send_material', 'תוצאה': 'result', 'מייל': 'email', 'שלב': 'stage',
 }
 
 type Fields = {
   name: string; phone: string; email: string; org_type: string; area: string
   contact_date: string; audience: string; notes: string; next_step: string
-  follow_up_on: string; status: Status; extras: Extras
+  follow_up_on: string; status: EffStatus; extras: Extras
 }
 
 /** Split a row into editable fields: description text stays in notes, labelled
@@ -89,6 +100,9 @@ function fieldsOf(r: Row): Fields {
   const notes = cleanDescription(rawNotes) || rawNotes.split('\n')[0]?.slice(0,120) || ''
   for (const f of EXTRA) extras[f.key] = parsed[f.key] ?? ''
   extras.send_material = parsed.send_material ?? ''
+  extras.stage = parsed.stage ?? ''
+  // Already-emailed partners read as "שלחנו הודעה" even before anyone sets the stage.
+  if (!extras.stage && r.status === 'new' && /נשלח מייל|נשלחה הודעה|שלחנו הודעה/.test(r.notes ?? '')) extras.stage = 'sent'
   if (!extras.website) extras.website = rawNotes.match(/https?:\/\/[^\s]+/)?.[0] ?? ''
   return {
     name: r.name, phone: r.phone ?? '',
@@ -98,7 +112,7 @@ function fieldsOf(r: Row): Fields {
     contact_date: r.contact_date ?? parsed.contact_date ?? '',
     audience: r.audience ?? parsed.audience ?? '',
     notes, next_step: r.next_step ?? parsed.next_step ?? '',
-    follow_up_on: r.follow_up_on ?? '', status: r.status, extras,
+    follow_up_on: r.follow_up_on ?? '', status: extras.stage === 'sent' && r.status === 'new' ? 'sent' : r.status, extras,
   }
 }
 
@@ -106,6 +120,7 @@ function packNotes(f: Fields, setupNeeded: boolean): string {
   const lines = [f.notes.trim(), MARKER]
   for (const x of EXTRA) if (f.extras[x.key].trim()) lines.push(`${x.label}: ${f.extras[x.key].trim()}`)
   if (f.extras.send_material) lines.push(`לשלוח חומר: ${f.extras.send_material}`)
+  if (f.extras.stage === 'sent') lines.push('שלב: sent')
   if (setupNeeded) {
     if (f.area.trim()) lines.push(`אזור: ${f.area.trim()}`)
     if (f.audience.trim()) lines.push(`קהל יעד: ${f.audience.trim()}`)
@@ -122,6 +137,12 @@ const waNumber = (phone: string | null) => {
   return d.startsWith('972') ? d : d.startsWith('0') ? `972${d.slice(1)}` : `972${d}`
 }
 const today = () => new Date().toISOString().slice(0, 10)
+/** Alon: dates always weekday + date, never raw ISO in the card meta. */
+const fmtDate = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? iso
+    : `${d.toLocaleDateString('he-IL', { weekday: 'long' })} ${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+}
 const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
 
 export default function BizDev() {
@@ -132,6 +153,9 @@ export default function BizDev() {
   const [q, setQ] = useState('')
   const [prio, setPrio] = useState<'all' | Priority>('all')
   const [callView, setCallView] = useState(false)
+  const [filter, setFilter] = useState<'all' | EffStatus>('all')
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [showMore, setShowMore] = useState(false)
   const [saving, setSaving] = useState(false)
   const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', status: 'new', extras: emptyExtras() })
   const [form, setForm] = useState<Fields>(blank)
@@ -153,10 +177,11 @@ export default function BizDev() {
   useEffect(() => { void load() }, [load])
 
   const payloadOf = (f: Fields) => {
+    const packed: Fields = { ...f, extras: { ...f.extras, stage: f.status === 'sent' ? 'sent' : '' } }
     const base = {
       name: f.name.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
-      status: f.status, kind: 'partner', follow_up_on: f.follow_up_on || null,
-      notes: packNotes(f, setupNeeded),
+      status: (f.status === 'sent' ? 'new' : f.status) as Status, kind: 'partner', follow_up_on: f.follow_up_on || null,
+      notes: packNotes(packed, setupNeeded),
     }
     return setupNeeded ? base : {
       ...base, area: f.area.trim() || null, audience: f.audience.trim() || null,
@@ -172,7 +197,7 @@ export default function BizDev() {
     setSaving(false)
     if (e || !data) { setError('לא הצלחנו לשמור. אפשר לנסות שוב.'); return }
     setRows((cur) => [data as Row, ...cur])
-    setForm(blank())
+    setForm(blank()); setShowAddForm(false)
   }
 
   const saveCard = useCallback(async (id: string, f: Fields): Promise<boolean> => {
@@ -216,45 +241,75 @@ export default function BizDev() {
     void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { name: r.name, phone: r.phone, followUpOn: r.follow_up_on as string, nextStep: f.next_step } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueRows.map((r) => `${r.id}${r.follow_up_on}`).join(',')])
-  const shown = rows.filter((r) => (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => dueRank(a.follow_up_on, a.status) - dueRank(b.follow_up_on, b.status) || (dueRank(a.follow_up_on, a.status) < 2 ? (a.follow_up_on ?? '').localeCompare(b.follow_up_on ?? '') : priorityScore(b) - priorityScore(a)))
-
+  const effOf = (r: Row): EffStatus => fieldsOf(r).status
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: rows.length }
+    for (const r of rows) { const e = effOf(r); c[e] = (c[e] ?? 0) + 1 }
+    return c
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows])
+  const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(r.follow_up_on, r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
+  const shown = rows.filter((r) => (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))).sort((a, b) => toneRank(a) - toneRank(b) || dueRank(a.follow_up_on, a.status) - dueRank(b.follow_up_on, b.status) || (dueRank(a.follow_up_on, a.status) < 2 ? (a.follow_up_on ?? '').localeCompare(b.follow_up_on ?? '') : priorityScore(b) - priorityScore(a)))
   return (
     <>
+      <div className="leads-head">
+        <div className="leads-title-row">
+          <h2>פיתוח עסקי</h2>
+          <button type="button" className="lead-new-cube" aria-expanded={showAddForm} onClick={() => setShowAddForm(!showAddForm)}>
+            <span aria-hidden="true">＋</span> גורם חדש
+          </button>
+        </div>
+        <div className="lead-legend" aria-label="מה אומרים הצבעים">
+          <span className="lead-legend-label">מה אומרים הצבעים</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot before" />ירוק בהיר · לפני שיחה / ליצור קשר</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot after" />ירוק כהה · אחרי שיחה</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot irrelevant" />אדום · לא רלוונטי, למטה</span>
+          <span className="biz-more-inline">
+            {seedMsg && <span className="card-meta" role="status">{seedMsg}</span>}
+            <button type="button" className="lead-expand" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>עוד אפשרויות {showMore ? '▴' : '▾'}</button>
+          </span>
+        </div>
+        <div className="lead-bar">
+          <input className="search" placeholder="חיפוש גורם: שם, טלפון, אזור או תוכן" aria-label="חיפוש פיתוח עסקי" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="lead-chips" role="group" aria-label="סטטוס הגורמים">
+            <button type="button" className={`chip ${filter === 'all' ? 'active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>הכול {counts.all}</button>
+            {STATUSES.map((x) => (
+              <button key={x.value} type="button" className={`chip ${filter === x.value ? 'active' : ''}`} aria-pressed={filter === x.value} onClick={() => setFilter(x.value)}>{x.label} {counts[x.value] ?? 0}</button>
+            ))}
+          </div>
+        </div>
+        {showMore && (
+          <div className="lead-bar">
+            <select className="input" aria-label="סינון לפי עדיפות" value={prio} onChange={(e) => setPrio(e.target.value as 'all' | Priority)} style={{ maxWidth: 180 }}>
+              <option value="all">כל העדיפויות</option><option value="high">עדיפות גבוהה</option><option value="medium">עדיפות בינונית</option><option value="low">עדיפות נמוכה</option>
+            </select>
+            <Button variant={callView ? 'primary' : 'secondary'} onClick={() => setCallView((v) => !v)}>סדר שיחות</Button>
+            <Button variant="secondary" icon="plus" disabled={seeding} onClick={() => void seedAll()}>{seeding ? 'טוען…' : `טעינת רשימות קיימות (${BIZ_SEEDS.length})`}</Button>
+          </div>
+        )}
+      </div>
       {setupNeeded && (
         <Callout tone="warning" title="הערה">
           <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר. אפשר לערוך הכול כרגיל.</p>
         </Callout>
       )}
       {error && <Callout tone="warning" title="משהו לא הצליח">{error}</Callout>}
-
+      {showAddForm && (
       <Card flush>
-        <CardHead title="פיתוח עסקי"><span className="card-meta">שיחה או פגישה עם גורם רלוונטי. ממלאים מה שיש, לא חייבים הכול. כל ליד ניתן לעריכה מלאה בכרטיס שלו.</span></CardHead>
+        <CardHead title="גורם חדש"><span className="card-meta">שיחה או פגישה עם גורם רלוונטי. ממלאים מה שיש, לא חייבים הכול.</span></CardHead>
         <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 18px' }}>
           <FieldGrid f={form} onChange={setForm} />
-          <div><Button type="submit" icon="plus" disabled={saving || !form.name.trim()}>שמירה</Button></div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <Button type="submit" icon="plus" disabled={saving || !form.name.trim()}>שמירת גורם חדש</Button>
+            <Button type="button" variant="secondary" onClick={() => setShowAddForm(false)}>סגירה בלי שמירה</Button>
+          </div>
         </form>
       </Card>
-
-      {dueRows.length > 0 && (
-        <div role="alert" style={{ background: '#d92d20', color: '#fff', fontWeight: 700, borderRadius: 12, padding: '10px 16px' }}>
-          🔴 {dueRows.length} מעקבים להיום או שעברו — הם ראשונים ברשימה, מסומנים באדום. נוצרה גם משימה ב"משימות לטיפול".
-        </div>
       )}
-      <div className="lead-bar">
-        <Button variant="secondary" icon="plus" disabled={seeding} onClick={() => void seedAll()}>{seeding ? 'טוען…' : `טעינת רשימות קיימות (${BIZ_SEEDS.length})`}</Button>
-        {seedMsg && <span className="card-meta" role="status">{seedMsg}</span>}
-      </div>
-      <div className="lead-bar">
-        <input className="search" placeholder="חיפוש לפי שם, טלפון, אזור או תוכן" aria-label="חיפוש פיתוח עסקי" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="input" aria-label="סינון לפי עדיפות" value={prio} onChange={(e) => setPrio(e.target.value as 'all' | Priority)} style={{ maxWidth: 160 }}>
-          <option value="all">כל העדיפויות</option><option value="high">עדיפות גבוהה</option><option value="medium">עדיפות בינונית</option><option value="low">עדיפות נמוכה</option>
-        </select>
-        <Button variant={callView ? 'primary' : 'secondary'} onClick={() => setCallView((v) => !v)}>סדר שיחות למחר</Button>
-      </div>
 
       {callView && (
         <Card flush>
-          <CardHead title="סדר שיחות למחר, 21.12, 09:00–16:00"><span className="card-meta">30 ראשונים לפי סיכוי. דני שטיינמץ כבר נפגש, לא בתור השיחות.</span></CardHead>
+          <CardHead title="סדר שיחות"><span className="card-meta">30 ראשונים לפי סיכוי. דני שטיינמץ כבר נפגש, לא בתור השיחות.</span></CardHead>
           <div style={{ padding: '10px 18px', display: 'grid', gap: 14 }}>
             {CALL_BLOCKS.map((b) => (
               <div key={b.time}>
@@ -269,10 +324,19 @@ export default function BizDev() {
         </Card>
       )}
       {loading ? <p className="muted" role="status">טוענת…</p>
-        : shown.length === 0 ? <Empty text="עוד אין רשומות פיתוח עסקי. מוסיפים את הראשונה בטופס למעלה." />
+        : shown.length === 0 ? <Empty text="אין גורמים שמתאימים לחיפוש או לסינון. גורם חדש מוסיפים בכפתור למעלה." />
         : (
           <div className="lead-list">
-            {shown.map((r) => <BizCard key={r.id} row={r} onSave={saveCard} onDelete={remove} />)}
+            {shown.map((r, i) => {
+              const t = toneOf(effOf(r), !!dueState(r.follow_up_on, r.status))
+              const prev = i > 0 ? toneOf(effOf(shown[i - 1]), !!dueState(shown[i - 1].follow_up_on, shown[i - 1].status)) : null
+              return (
+                <Fragment key={r.id}>
+                  {t !== prev && <h3 className={`lead-group-head tone-${t}`}>{TONE_HEADS[t]} · {shown.filter((x) => toneOf(effOf(x), !!dueState(x.follow_up_on, x.status)) === t).length}</h3>}
+                  <BizCard row={r} onSave={saveCard} onDelete={remove} />
+                </Fragment>
+              )
+            })}
           </div>
         )}
     </>
@@ -310,8 +374,8 @@ function FieldGrid({ f, onChange, onBlurSave }: {
         <label className="card-meta">סטטוס
           <select className="input" aria-label="סטטוס" value={f.status} onChange={set('status')}>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
       </div>
-      <label className="card-meta">תוכן השיחה / תיאור
-        <textarea className="input" rows={3} placeholder="מה דובר, מה חשוב לזכור על הגורם" aria-label="תוכן השיחה" value={f.notes} onChange={set('notes')} /></label>
+      <label className="card-meta">תוכן השיחה / תיאור — מלל חופשי, בלי הגבלת מקום
+        <textarea className="lead-free" rows={4} placeholder="מה דובר, מה חשוב לזכור על הגורם" aria-label="תוכן השיחה" value={f.notes} onChange={set('notes')} /></label>
       <div style={grid}>
         <label className="card-meta">מה הם צריכים / אפשרות שיתוף פעולה
           <input className="input" placeholder="מה יכול לעבוד בינינו" aria-label="מה הם צריכים" value={f.extras.need} onChange={setExtra('need')} /></label>
@@ -326,7 +390,7 @@ function FieldGrid({ f, onChange, onBlurSave }: {
         <label className="card-meta">מה הצעד הבא
           <input className="input" placeholder="מה הצעד הבא ומתי" aria-label="צעד הבא" value={f.next_step} onChange={set('next_step')} /></label>
         <label className="card-meta">תאריך מעקב
-          <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" style={dueState(f.follow_up_on, f.status) ? dueInputStyle : undefined} value={f.follow_up_on} onChange={set('follow_up_on')} /></label>
+          <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" style={dueState(f.follow_up_on, f.status === 'sent' ? 'new' : f.status) ? dueInputStyle : undefined} value={f.follow_up_on} onChange={set('follow_up_on')} /></label>
       </div>
     </div>
   )
@@ -337,7 +401,6 @@ function BizCard({ row, onSave, onDelete }: {
 }) {
   const [f, setF] = useState<Fields>(() => fieldsOf(row))
   const [open, setOpen] = useState(false)
-  // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
   const [expanded, setExpanded] = useState(row.status !== 'not_relevant')
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
@@ -349,54 +412,39 @@ function BizCard({ row, onSave, onDelete }: {
     setState(await onSave(row.id, next) ? 'saved' : 'idle')
   }
 
-  const due = dueState(f.follow_up_on, f.status)
+  const due = dueState(f.follow_up_on, f.status === 'sent' ? 'new' : f.status)
+  const tone = toneOf(f.status, !!due)
   const reason = f.extras.result || f.extras.objection
   if (f.status === 'not_relevant' && !expanded) {
     return (
-      <article className="lead not_relevant" style={{ padding: '8px 18px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 14px' }}>
-          <strong>{f.name}</strong>
-          {f.phone && <Ltr>{f.phone}</Ltr>}
-          <span className="card-meta">לא רלוונטי</span>
-          {reason && <span className="card-meta" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 420 }}>{reason}</span>}
-          <span style={{ marginInlineStart: 'auto' }}>
-            <Button size="sm" variant="secondary" onClick={() => setExpanded(true)}>פתיחה</Button>
-          </span>
-        </div>
+      <article className="lead lead-card tone-irrelevant lead-irrelevant-row">
+        <span className="lead-badge not_relevant">לא רלוונטי</span>
+        <strong className="lead-irrelevant-name">{f.name}</strong>
+        <span className="lead-irrelevant-reason">{reason.trim() || 'בלי סיבה'}</span>
+        {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
+        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
       </article>
     )
   }
+  const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.org_type, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`, f.next_step && `צעד הבא: ${f.next_step}`, f.follow_up_on && !due && `מעקב: ${fmtDate(f.follow_up_on)}`].filter(Boolean).join(' · ')
   return (
-    <article className={`lead ${f.status}`} style={due ? dueStyle : undefined}>
-      <div className="lead-top">
-        <div className="lead-id">
-          <strong>{f.name}</strong>
-          {due && <span style={duePillStyle}>{dueLabel(due)}{f.follow_up_on ? ` · ${f.follow_up_on}` : ''}</span>}
-          {f.extras.contact_person && <span className="card-meta">{f.extras.contact_person}</span>}
-          {f.phone && <Ltr>{f.phone}</Ltr>}
-          {f.email && <Ltr>{f.email}</Ltr>}
-          <span className="card-meta">{[`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.org_type, f.area, f.contact_date && `שיחה: ${f.contact_date}`, f.audience && `קהל: ${f.audience}`, f.next_step && `צעד הבא: ${f.next_step}`, f.follow_up_on && `מעקב: ${f.follow_up_on}`].filter(Boolean).join(' · ')}</span>
-        </div>
-        <div className="lead-actions">
-          <select className="input lead-status" aria-label={`סטטוס של ${f.name}`} value={f.status}
-            onChange={(e) => { const next = { ...f, status: e.target.value as Status }; setF(next); void save(next) }}>
-            {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-          {f.phone && <a className="icon-btn" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`} aria-label={`התקשרות אל ${f.name}`} title="התקשרות"><Icon name="phone" size={18} /></a>}
-          {wa && <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp אל ${f.name}`} title="WhatsApp"><Icon name="message" size={18} /></a>}
-          {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
-          {f.extras.website && <a className="icon-btn" href={f.extras.website.startsWith('http') ? f.extras.website : `https://${f.extras.website}`} target="_blank" rel="noreferrer" aria-label={`אתר של ${f.name}`} title="אתר"><Icon name="home" size={18} /></a>}
-          {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setExpanded(false) }}>צמצום</Button>}
-          <Button size="sm" variant={open ? 'primary' : 'secondary'} onClick={() => setOpen((v) => !v)}>{open ? 'סגירת עריכה' : 'עריכה ופרטי שיחה'}</Button>
-          {confirming ? (
-            <span className="lead-confirm">
-              <Button size="sm" variant="danger" onClick={() => onDelete(row.id)}>מחיקה</Button>
-              <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>ביטול</Button>
-            </span>
-          ) : <button type="button" className="icon-btn danger" aria-label={`מחיקת ${f.name}`} title="מחיקה" onClick={() => setConfirming(true)}><Icon name="trash" size={18} /></button>}
-        </div>
+    <article className={`lead lead-card ${f.status} tone-${tone}`}>
+      <div className="lead-card-head biz-card-head">
+        <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
+        <strong className="lead-name">{f.name}</strong>
+        {f.notes && <span className="lead-sub">{f.notes}</span>}
+        <span className="card-meta">{meta}</span>
       </div>
-      {!open && f.notes && <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.notes}</p>}
+      <div className="lead-card-row">
+        <button type="button" className="lead-expand" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'סגור ▴' : 'הרחב ועריכה ▾'}</button>
+        {due && <span style={duePillStyle}>{dueLabel(due)}{f.follow_up_on ? ` · ${fmtDate(f.follow_up_on)}` : ''}</span>}
+        <span className="lead-pills">
+          {f.phone && <a className="lead-pill" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
+          {wa && <a className="lead-pill wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {f.email && <a className="lead-pill" href={`mailto:${f.email}`}><Ltr>{f.email}</Ltr></a>}
+          {f.extras.website && <a className="lead-pill" href={f.extras.website.startsWith('http') ? f.extras.website : `https://${f.extras.website}`} target="_blank" rel="noreferrer">אתר</a>}
+        </span>
+      </div>
       {!open && (f.extras.need || f.extras.objection || f.extras.result || f.extras.send_material) && (
         <div className="card-meta">{[
           f.extras.need && `שיתוף פעולה: ${f.extras.need}`,
@@ -408,9 +456,19 @@ function BizCard({ row, onSave, onDelete }: {
       {open && (
         <>
           <FieldGrid f={f} onChange={(next) => { setF(next); setState('idle') }} onBlurSave={() => void save()} />
-          <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+          <div className="lead-card-foot">
             <Button size="sm" onClick={() => void save()}>שמירת עריכה</Button>
-            <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר' : 'נשמר גם ביציאה מהשדה'}</span>
+            {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
+            {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setExpanded(false) }}>צמצום</Button>}
+            <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : 'נשמר גם ביציאה מהשדה'}</span>
+            {confirming ? (
+              <span className="lead-confirm">
+                <Button size="sm" variant="danger" onClick={() => onDelete(row.id)}>מחיקה</Button>
+                <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>ביטול</Button>
+              </span>
+            ) : (
+              <button type="button" className="icon-btn danger" aria-label={`מחיקת ${f.name}`} title="מחיקה" onClick={() => setConfirming(true)}><Icon name="trash" size={18} /></button>
+            )}
           </div>
         </>
       )}
