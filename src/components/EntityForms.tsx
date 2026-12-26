@@ -432,17 +432,17 @@ function StaffHr({ staffId, notes, onNotes }: { staffId: string; notes: string; 
   )
 }
 
-function StaffForm({ editId, initial }: { editId: string | null; initial?: { staff: Record<string, unknown>; regionIds: number[] } }) {
+function StaffForm({ editId, initial, preset }: { editId: string | null; initial?: { staff: Record<string, unknown>; regionIds: number[] }; preset?: Record<string, string> }) {
   const { staff, regions, saveStaff, closeForm, notify } = useStore()
   const s0 = initial?.staff ?? {}
   const prof = s0.profiles as { email: string | null } | { email: string | null }[] | null | undefined
   const currentEmail = (Array.isArray(prof) ? prof[0]?.email : prof?.email) ?? null
   const [v, setV] = useState({
-    status: (s0.status as string) ?? 'before_interview', name: (s0.full_name as string) ?? '', jobTitle: (s0.job_title as string) ?? JOB_TITLES[0].value, gender: (s0.gender as string) ?? 'f',
-    phone: (s0.phone as string) ?? '', languages: ((s0.languages as string[]) ?? []).join(', '), regionIds: initial?.regionIds ?? ([] as number[]),
-    email: currentEmail ?? '',
+    status: (s0.status as string) ?? 'before_interview', name: (s0.full_name as string) ?? preset?.name ?? '', jobTitle: (s0.job_title as string) ?? JOB_TITLES[0].value, gender: (s0.gender as string) ?? 'f',
+    phone: (s0.phone as string) ?? preset?.phone ?? '', languages: ((s0.languages as string[]) ?? []).join(', ') || preset?.languages || '', regionIds: initial?.regionIds ?? ([] as number[]),
+    email: currentEmail ?? preset?.email ?? '',
   })
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(preset?.notes ?? '')
   const [notesLoaded, setNotesLoaded] = useState(false)
   useEffect(() => {
     if (!editId) return
@@ -463,9 +463,16 @@ function StaffForm({ editId, initial }: { editId: string | null; initial?: { sta
     if (Object.keys(e).length) return
     const ok = await saveStaff(editId, { status: v.status, name, jobTitle: v.jobTitle, gender: v.gender, phone: v.phone, languages: v.languages, regionIds: v.regionIds, email: v.email, currentEmail })
     if (!ok) return
-    if (editId && notesLoaded) {
-      const { error } = await supabase.from('staff_hr_notes').upsert({ staff_id: editId, meeting_notes: notes, updated_at: new Date().toISOString() })
-      if (error) { console.error('hr notes save failed', error); notify('סיכום הפגישות לא נשמר'); return }
+    if ((editId && notesLoaded) || (!editId && notes.trim())) {
+      let sid = editId
+      if (!sid) {
+        const { data: created } = await supabase.from('staff_members').select('id').eq('full_name', name).order('created_at', { ascending: false }).limit(1).maybeSingle()
+        sid = (created?.id as string) ?? null
+      }
+      if (sid) {
+        const { error } = await supabase.from('staff_hr_notes').upsert({ staff_id: sid, meeting_notes: notes, updated_at: new Date().toISOString() })
+        if (error) { console.error('hr notes save failed', error); notify('סיכום הפגישות לא נשמר'); return }
+      }
     }
     notify(editId ? 'פרטי המלווה עודכנו' : `נוסף/ה מלווה: ${shortName(name)}`)
     closeForm()
@@ -473,6 +480,7 @@ function StaffForm({ editId, initial }: { editId: string | null; initial?: { sta
 
   return (
     <FormShell title={editId ? 'עריכת מלווה' : 'מלווה חדש/ה'} onSubmit={submit} submitLabel={editId ? 'שמירה' : 'הוספת מלווה'}>
+      {!editId && preset?.notes && <div className="full notice">הועבר מלקוחות חדשים / לידים, הפרטים מולאו מהליד. סטטוס לפני ראיון{preset.area ? `, מקום מגורים מהליד: ${preset.area}` : ''}. לבחור אזור פעילות ולשמור.</div>}
       <div className="full"><TextField label="שם מלא" value={v.name} onChange={(e) => set('name')(e.target.value)} error={err.name} /></div>
       <div className="full"><SelectField label="סטטוס" value={v.status} onChange={set('status')} options={STAFF_STATUS.map((x) => ({ value: x.value, label: x.label }))} /></div>
       <SelectField label="תפקיד" value={v.jobTitle} onChange={set('jobTitle')} options={JOB_TITLES} />
@@ -484,6 +492,7 @@ function StaffForm({ editId, initial }: { editId: string | null; initial?: { sta
       <div className="full"><TextField label="אימייל להתחברות לאפליקציה" type="email" dir="ltr" value={v.email} onChange={(e) => set('email')(e.target.value)} error={err.email}
         hint={currentEmail ? 'החשבון מחובר. מחיקת האימייל תנתק את הגישה.' : 'קודם יוצרים משתמש ב-Supabase ← Authentication ← Add user, ואז מזינים כאן את אותו אימייל.'} /></div>
       {editId && <StaffHr staffId={editId} notes={notes} onNotes={setNotes} />}
+      {!editId && preset?.notes && <div className="full"><TextAreaField label="סיכום מהליד" value={notes} onChange={setNotes} /></div>}
     </FormShell>
   )
 }
@@ -621,7 +630,7 @@ export default function FormHost() {
     case 'staff':
       return id
         ? <EditLoader key={`s-${id}`} title="עריכת מלווה" load={() => fetchStaffForEdit(id)}>{(d) => <StaffForm editId={id} initial={d} />}</EditLoader>
-        : <StaffForm key="staff" editId={null} />
+        : <StaffForm key="staff" editId={null} preset={preset} />
   }
 }
 
