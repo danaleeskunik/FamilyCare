@@ -115,7 +115,7 @@ type MarketingVideo = { id: string; title: string; text: string; file: string; p
 const VIDEOS: MarketingVideo[] = [
   { id: 'dana-plumber', title: 'דנה והאינסטלטור', text: 'אנחנו תמיד איתכם. נגן, הורד, שלח.', file: 'videos/dana-plumber.mp4', poster: 'videos/dana-plumber.jpg' },
   { id: 'reel-6', title: 'תור לרופא', text: 'נגן, הורד, שלח.', file: 'videos/reel-6.mp4', poster: 'videos/reel-6.jpg' },
-  { id: 'our-turn', title: 'ההורים דאגו לנו כל השנים עכשיו תורינו', text: '27 שניות. נגן, הורד, שלח, העתק.', file: 'videos/our-turn.mp4', poster: 'videos/our-turn.jpg' },
+  { id: 'our-turn', title: 'ההורים דאגו לנו כל השנים עכשיו תורנו', text: '27 שניות. נגן, הורד, שלח, העתק.', file: 'videos/our-turn.mp4', poster: 'videos/our-turn.jpg' },
 ]
 
 const SITE_LINK = 'https://myfamilycareclub.com'
