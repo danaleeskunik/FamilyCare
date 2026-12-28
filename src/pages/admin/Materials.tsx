@@ -105,7 +105,7 @@ const inCategory = (m: Material, cat: CategoryId) => {
   if (cat === 'all') return true
   if (cat === 'videos') return false
   if (primaryCategory(m) === cat) return true
-  if (cat === 'referrers') return ['families-brochure', 'abroad-brochure', 'seniors-brochure', 'flyer-a5-updated', 'hr-brochure', 'families-brochure-en', 'seniors-brochure-en'].includes(m.id)
+  if (cat === 'referrers') return ['family-care-brochure', 'families-brochure', 'abroad-brochure', 'seniors-brochure', 'flyer-a5-updated', 'hr-brochure', 'families-brochure-en', 'seniors-brochure-en'].includes(m.id)
   if (cat === 'organizations') return ['site-link', 'families-brochure'].includes(m.id)
   if (cat === 'social') return m.id === 'companions-social-png' || m.id === 'companions-social-pdf'
   return false

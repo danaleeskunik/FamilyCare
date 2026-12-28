@@ -21,6 +21,11 @@ export const MATERIALS: Material[] = [
     text: 'קישור שנשלח בוואטסאפ: המקבל רואה את השם Family Care ואת תמונת החברה, ובלחיצה נפתח האתר.',
   },
   {
+    id: 'family-care-brochure', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'family-care-brochure.pdf', noShare: true, thumb: 'family-care-brochure.jpg',
+    title: 'ברושור מאוחד להורים ולילדים (A4)',
+    text: 'שני עמודים: להורים ולילדים, מה כולל השירות, איך מתחילים והמסלולים, עם QR לאתר. בלי מחירים.',
+  },
+  {
     id: 'flyer-a5-updated', group: 'למשפחות הלקוחות', kind: 'PDF', file: 'flyer-a5-updated.pdf', thumb: 'flyer-a5-updated.jpg',
     title: 'פלייר A5 מעודכן (23.12.2026)',
     text: 'הפלייר המעודכן: הערכה ראשונה בחינם, הנחה 10% לקראת השנה החדשה לשלושה חודשים ראשונים, החל מ-1,000 ש"ח כולל מע"מ, תיאום שבוע קדימה לפי הצורך. לא להדפיס או להפיץ בלי אישור.',
