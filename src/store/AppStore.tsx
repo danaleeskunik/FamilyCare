@@ -38,6 +38,7 @@ type Store = {
   saveClient: (id: string | null, c: ClientInput) => Promise<string | null>
   saveVendor: (id: string | null, v: VendorInput) => Promise<boolean>
   saveStaff: (id: string | null, s: StaffInput) => Promise<boolean>
+  setStaffStatus: (id: string, status: string) => Promise<boolean>
   saveSlot: (id: string | null, s: SlotInput) => Promise<boolean>
   /** Assign (or clear) the companion on a recurring slot; future planned visits follow. */
   assignSlot: (slotId: string, staffId: string | null) => Promise<boolean>
@@ -306,6 +307,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return true
   }, [fail, refresh, session])
 
+  const setStaffStatus = useCallback(async (id: string, status: string) => {
+    const { error } = await supabase.from('staff_members').update({ status }).eq('id', id)
+    if (error) return fail('staff status', error)
+    await refresh()
+    return true
+  }, [fail, refresh])
+
   const setItemStatus = useCallback(async (id: string, status: string) => {
     const { error } = await supabase.from('coordination_items').update({ status, completed_at: status === 'done' ? new Date().toISOString() : null }).eq('id', id)
     if (error) return fail('item status', error)
@@ -415,13 +423,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     ...data, assignable: data.staff.filter((s) => s.status === 'suitable'), loading, loadError,
     reload: () => setNonce((n) => n + 1),
     regionFilter, setRegionFilter,
-    saveTask, saveClient, saveVendor, saveStaff, saveSlot, assignSlot, assignCompanion, generateNow, saveItem, setItemStatus, setItemAssignee, decideOvertime, revertOvertime,
+    saveTask, saveClient, saveVendor, saveStaff, setStaffStatus, saveSlot, assignSlot, assignCompanion, generateNow, saveItem, setItemStatus, setItemAssignee, decideOvertime, revertOvertime,
     pendingDelete, askDelete, cancelDelete: () => setPendingDelete(null), confirmDelete,
     form,
     openForm: (kind, preset) => setForm({ kind, preset }),
     closeForm: () => setForm(null),
     toast, notify,
-  }), [data, loading, loadError, regionFilter, saveTask, saveClient, saveVendor, saveStaff, saveSlot, assignSlot, assignCompanion, generateNow, saveItem, setItemStatus, setItemAssignee, decideOvertime, revertOvertime, pendingDelete, askDelete, confirmDelete, form, toast, notify])
+  }), [data, loading, loadError, regionFilter, saveTask, saveClient, saveVendor, saveStaff, setStaffStatus, saveSlot, assignSlot, assignCompanion, generateNow, saveItem, setItemStatus, setItemAssignee, decideOvertime, revertOvertime, pendingDelete, askDelete, confirmDelete, form, toast, notify])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
