@@ -5,6 +5,7 @@ import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type
 import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, ownerOf, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
 import { useAuth } from '../../store/AuthStore'
 import { dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
+import { HOME_SUB_TRADES, VENDOR_CATEGORIES, inferVendorCategory, vendorCategoryLabel, type VendorCategory } from '../../data/model'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 /** "שלחנו הודעה" is a stage packed in notes (no DB column / constraint change needed). */
@@ -22,7 +23,7 @@ const ACT_LABEL: Record<ActKind, string> = {
 const STATUSES: { value: EffStatus; label: string }[] = [
   { value: 'new', label: 'חדש' }, { value: 'sent', label: 'שלחנו הודעה' },
   { value: 'talked', label: 'דיברנו' }, { value: 'scheduled', label: 'קבענו לדבר' },
-  { value: 'joined', label: 'נסגר / שותף' }, { value: 'not_relevant', label: 'לא רלוונטי' },
+  { value: 'joined', label: 'הסתיים – מתאים' }, { value: 'not_relevant', label: 'הסתיים – לא מתאים' },
 ]
 const statusLabel = (st: EffStatus) => STATUSES.find((x) => x.value === st)?.label ?? st
 /** Cockpit colours, same logic as leads: light green before we talked (new / message
@@ -72,9 +73,9 @@ const EXTRA = [
   { key: 'objection', label: 'התנגדות / חסם', ph: 'מה עוצר אותם' },
   { key: 'result', label: 'תוצאה', ph: 'איך הסתיימה השיחה' },
 ] as const
-type ExtraKey = (typeof EXTRA)[number]['key'] | 'send_material' | 'stage'
+type ExtraKey = (typeof EXTRA)[number]['key'] | 'send_material' | 'stage' | 'vendor'
 type Extras = Record<ExtraKey, string>
-const emptyExtras = (): Extras => ({ contact_person: '', website: '', need: '', objection: '', result: '', send_material: '', stage: '' })
+const emptyExtras = (): Extras => ({ contact_person: '', website: '', need: '', objection: '', result: '', send_material: '', stage: '', vendor: '' })
 
 /** Labels that may appear as structured lines in notes (seeded / pre-migration rows). */
 const NOTE_LABELS: Record<string, string> = {
@@ -82,7 +83,7 @@ const NOTE_LABELS: Record<string, string> = {
   'תאריך שיחה': 'contact_date', 'עדיפות': '_priority',
   'איש קשר ותפקיד': 'contact_person', 'אתר': 'website',
   'מה הם צריכים / אפשרות שיתוף פעולה': 'need', 'התנגדות / חסם': 'objection',
-  'לשלוח חומר': 'send_material', 'תוצאה': 'result', 'מייל': 'email', 'שלב': 'stage',
+  'לשלוח חומר': 'send_material', 'תוצאה': 'result', 'מייל': 'email', 'שלב': 'stage', 'הוכנס כספק': 'vendor',
 }
 
 type Fields = {
@@ -136,6 +137,7 @@ function fieldsOf(r: Row): Fields {
   for (const f of EXTRA) extras[f.key] = parsed[f.key] ?? ''
   extras.send_material = parsed.send_material ?? ''
   extras.stage = parsed.stage ?? ''
+  extras.vendor = parsed.vendor ?? ''
   // Already-emailed partners read as "שלחנו הודעה" even before anyone sets the stage.
   if (!extras.stage && r.status === 'new' && /נשלח מייל|נשלחה הודעה|שלחנו הודעה/.test(r.notes ?? '')) extras.stage = 'sent'
   if (!extras.website) extras.website = rawNotes.match(/https?:\/\/[^\s]+/)?.[0] ?? ''
@@ -164,6 +166,7 @@ function packNotes(f: Fields, setupNeeded: boolean): string {
   for (const x of EXTRA) if (f.extras[x.key].trim()) lines.push(`${x.label}: ${f.extras[x.key].trim()}`)
   if (f.extras.send_material) lines.push(`לשלוח חומר: ${f.extras.send_material}`)
   if (f.extras.stage === 'sent') lines.push('שלב: sent')
+  if (f.extras.vendor) lines.push(`הוכנס כספק: ${f.extras.vendor}`)
   if (setupNeeded) {
     if (f.area.trim()) lines.push(`אזור: ${f.area.trim()}`)
     if (f.audience.trim()) lines.push(`קהל יעד: ${f.audience.trim()}`)
@@ -239,7 +242,8 @@ function historyOf(r: Row, f: Fields): string {
   if (bounced(raw)) parts.push('המייל חזר ולא נמסר')
   else if (sent) parts.push(`שלחנו מייל ב${fmtDate(sent.day)}${sent.time ? `, שעה ${sent.time}` : ''}`)
   else if (f.status === 'sent') parts.push('שלחנו מייל')
-  if (f.status === 'talked' || f.status === 'joined') parts.push(f.contact_date ? `דיברנו · ${fmtAnyDate(f.contact_date)}` : 'דיברנו')
+  if (f.status === 'talked') parts.push(f.contact_date ? `דיברנו · ${fmtAnyDate(f.contact_date)}` : 'דיברנו')
+  else if (f.status === 'joined') parts.push('הסתיים – מתאים')
   else if (f.status === 'scheduled') parts.push(f.contact_date ? `קבענו לדבר · ${fmtAnyDate(f.contact_date)}` : 'קבענו לדבר')
   else if (waiting) {
     parts.push('ממתינים לתשובה')
@@ -247,7 +251,7 @@ function historyOf(r: Row, f: Fields): string {
     if (next) parts.push(`מייל נוסף ב${fmtDate(next)}${next < today() ? ' · הגיע הזמן' : ''}`)
   }
   else if (f.status === 'sent' && replied(raw)) parts.push('התקבלה תשובה')
-  else if (f.status === 'not_relevant') parts.push('לא רלוונטי')
+  else if (f.status === 'not_relevant') parts.push('הסתיים – לא מתאים')
   else if (parts.length === 0) parts.push('עדיין לא יצרנו קשר')
   if (f.extras.result.trim() && f.status !== 'not_relevant') parts.push(`תוצאה: ${f.extras.result.trim()}`)
   return parts.join(' · ')
@@ -405,7 +409,7 @@ export default function BizDev() {
   }
 
   const followOf = (r: Row) => fieldsOf(r).follow_up_on
-  const dueRows = rows.filter((r) => dueState(followOf(r), r.status))
+  const dueRows = rows.filter((r) => r.status !== 'joined' && r.status !== 'not_relevant' && dueState(followOf(r), r.status))
   useEffect(() => {
     void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { name: r.name, phone: r.phone, followUpOn: f.follow_up_on, nextStep: f.next_step } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -423,7 +427,7 @@ export default function BizDev() {
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, prio, q, ownerFilter])
-  const trafficRankOf = (r: Row) => effOf(r) === 'not_relevant' ? 4 : TRAFFIC_RANK[trafficOf(fieldsOf(r))]
+  const trafficRankOf = (r: Row) => effOf(r) === 'joined' ? 4 : effOf(r) === 'not_relevant' ? 5 : TRAFFIC_RANK[trafficOf(fieldsOf(r))]
   const followKey = (r: Row) => { const f = fieldsOf(r); return f.follow_up_at || (f.follow_up_on ? `${f.follow_up_on}T09:00` : '9999') }
   // Sorted by follow-up date like משימות לטיפול: overdue -> today -> soon -> no date; not relevant last.
   const ownerRankOf = (r: Row) => (isRoy && ownerOf(r) !== 'alon' ? 0 : 1)
@@ -445,8 +449,8 @@ export default function BizDev() {
         <div className="lead-legend" aria-label="מה אומרים הצבעים">
           <span className="lead-legend-label">מה אומרים הצבעים</span>
           <span className="lead-legend-item"><span className="lead-legend-dot before" />ירוק בהיר · לפני שיחה / ליצור קשר</span>
-          <span className="lead-legend-item"><span className="lead-legend-dot after" />ירוק כהה · אחרי שיחה</span>
-          <span className="lead-legend-item"><span className="lead-legend-dot irrelevant" />אדום · לא רלוונטי, למטה</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot after" />ירוק כהה · אחרי שיחה / הסתיים – מתאים, למטה</span>
+          <span className="lead-legend-item"><span className="lead-legend-dot irrelevant" />אדום · הסתיים – לא מתאים, למטה</span>
           <span className="lead-legend-item">רמזור המשך טיפול: <span className="biz-traffic-dot overdue" />באיחור <span className="biz-traffic-dot today" />היום <span className="biz-traffic-dot future" />קרוב <span className="biz-traffic-dot none" />בלי תאריך</span>
           <span className="biz-more-inline">
             {seedMsg && <span className="card-meta" role="status">{seedMsg}</span>}
@@ -525,10 +529,10 @@ export default function BizDev() {
               const fm = famOf(r)
               const rank = trafficRankOf(r)
               const prev = i > 0 ? trafficRankOf(shown[i - 1]) : null
-              const head = rank === 4 ? 'לא רלוונטי' : TRAFFIC_HEAD[trafficOf(fieldsOf(r))]
+              const head = rank === 4 ? 'הסתיים – מתאים' : rank === 5 ? 'הסתיים – לא מתאים' : TRAFFIC_HEAD[trafficOf(fieldsOf(r))]
               return (
                 <Fragment key={r.id}>
-                  {rank !== prev && <h3 className={`biz-family-head biz-traffic-head ${rank === 4 ? 'irrelevant' : trafficOf(fieldsOf(r))}`}>{head} <span>{shown.filter((x) => trafficRankOf(x) === rank).length}</span></h3>}
+                  {rank !== prev && <h3 className={`biz-family-head biz-traffic-head ${rank === 4 ? 'joined' : rank === 5 ? 'irrelevant' : trafficOf(fieldsOf(r))}`}>{head} <span>{shown.filter((x) => trafficRankOf(x) === rank).length}</span></h3>}
                   <BizCard row={r} family={fm} acts={activity[r.id] ?? []} activityMissing={activityMissing} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onSetOwner={setOwner} onAddActivity={addActivity} />
                 </Fragment>
               )
@@ -617,12 +621,13 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   const summary = summaryOf(row, f, acts)
   const reason = f.extras.result || f.extras.objection
   const history = historyOf(row, f)
-  if (f.status === 'not_relevant' && !expanded) {
+  if ((f.status === 'not_relevant' || f.status === 'joined') && !expanded) {
+    const ok = f.status === 'joined'
     return (
-      <article className="lead lead-card tone-irrelevant lead-irrelevant-row">
-        <span className="lead-badge not_relevant">לא רלוונטי</span>
+      <article className={`lead lead-card ${ok ? 'tone-after biz-joined-row' : 'tone-irrelevant'} lead-irrelevant-row`}>
+        <span className={`lead-badge ${f.status}`}>{ok ? 'הסתיים – מתאים' : 'הסתיים – לא מתאים'}</span>
         <strong className="lead-irrelevant-name">{f.name}</strong>
-        <span className="lead-irrelevant-reason">{history}{reason.trim() ? ` · ${reason.trim()}` : ''}</span>
+        <span className="lead-irrelevant-reason">{ok && f.extras.vendor ? `הוכנס כספק ✓ · ${f.extras.vendor}` : history}{reason.trim() && !ok ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
         <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
         <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
@@ -683,6 +688,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
               }
               return true
             }} />
+          <FinishSection f={f} onChange={(next) => { setF(next); void save(next) }} />
           <FieldGrid f={f} onChange={(next) => { setF(next); setState('idle') }} onBlurSave={() => void save()} />
           <div className="lead-card-foot">
             <Button size="sm" onClick={() => void save()}>שמירת עריכה</Button>
@@ -804,3 +810,92 @@ function Timeline({ row, f, acts, activityMissing, onAdd }: {
     </section>
   )
 }
+
+/** סיום תהליך (Alon 29.12.2026): מתאים -> שורה צרה ירוק כהה למטה + הכנסה כספק;
+ *  לא מתאים -> שורה צרה אדומה למטה עם סיבה. אפשר להחזיר לתהליך. */
+function FinishSection({ f, onChange }: { f: Fields; onChange: (f: Fields) => void }) {
+  const inferred = inferVendorCategory(`${f.org_type} ${f.notes} ${f.name}`)
+  const [cat, setCat] = useState<VendorCategory>(inferred.category)
+  const [sub, setSub] = useState(inferred.subTrade || 'אחר')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const finished = f.status === 'joined' || f.status === 'not_relevant'
+  const finish = (ok: boolean) => onChange({
+    ...f, status: ok ? 'joined' : 'not_relevant',
+    follow_up_at: '', follow_up_on: '', next_step: ok ? 'הסתיים – מתאים' : f.next_step,
+    extras: { ...f.extras, stage: '' },
+  })
+  const reopen = () => onChange({ ...f, status: 'talked', next_step: '' })
+  const addVendor = async () => {
+    if (busy || f.extras.vendor) return
+    setBusy(true); setMsg(null)
+    // No duplicates: same name, email or phone already a supplier -> just mark.
+    const { data: existing } = await supabase.from('vendors').select('id,name,email,phone')
+    const digits = (x: string | null) => (x ?? '').replace(/\D/g, '')
+    const dup = (existing ?? []).find((v: { name: string; email: string | null; phone: string | null }) =>
+      v.name.trim() === f.name.trim()
+      || (!!f.email && (v.email ?? '').toLowerCase() === f.email.trim().toLowerCase())
+      || (!!digits(f.phone) && digits(v.phone) === digits(f.phone)))
+    if (!dup) {
+      const base = {
+        name: f.name.trim(), trade: f.org_type && f.org_type !== 'מפנה' ? f.org_type : vendorCategoryLabel(cat),
+        contact_name: f.extras.contact_person.trim() || null, phone: f.phone.trim() || null,
+        email: f.email.trim() || null,
+        website: f.extras.website.trim() ? (/^https?:\/\//i.test(f.extras.website.trim()) ? f.extras.website.trim() : `https://${f.extras.website.trim()}`) : null,
+        notes: [f.area && `אזור: ${f.area}`, f.notes].filter(Boolean).join(' · ') || null,
+      }
+      const extra = { category: cat, sub_trade: cat === 'home' ? sub : null, owner: f.owner, recommended: false }
+      let r = await supabase.from('vendors').insert({ ...base, ...extra }).select('id').single()
+      if (r.error && (r.error.code === 'PGRST204' || r.error.code === '42703')) {
+        r = await supabase.from('vendors').insert(base).select('id').single()
+      }
+      if (r.error) { setBusy(false); setMsg('לא הצלחנו להכניס כספק. אפשר לנסות שוב.'); return }
+    }
+    setBusy(false)
+    onChange({ ...f, extras: { ...f.extras, vendor: vendorCategoryLabel(cat) + (cat === 'home' ? ` · ${sub}` : '') } })
+    setMsg(dup ? 'כבר קיים כספק, סומן ✓' : 'הוכנס כספק ✓')
+  }
+  return (
+    <section className="biz-finish" aria-label="סיום תהליך">
+      <h4 className="biz-timeline-head">סיום תהליך</h4>
+      {!finished && (
+        <div className="biz-finish-row">
+          <span className="card-meta">הסתיים התהליך?</span>
+          <Button size="sm" onClick={() => finish(true)}>מתאים ✓</Button>
+          <Button size="sm" variant="danger" onClick={() => finish(false)}>לא מתאים</Button>
+        </div>
+      )}
+      {f.status === 'not_relevant' && (
+        <div className="biz-finish-row">
+          <span className="card-meta">הסתיים – לא מתאים{reasonText(f) ? ` · ${reasonText(f)}` : ' · אפשר לכתוב סיבה בתוצאה/חסם למטה'}</span>
+          <Button size="sm" variant="secondary" onClick={reopen}>החזרה לתהליך</Button>
+        </div>
+      )}
+      {f.status === 'joined' && (
+        <>
+          <div className="biz-finish-row">
+            <span className="card-meta">הסתיים – מתאים{f.extras.vendor ? ` · הוכנס כספק ✓ (${f.extras.vendor})` : ''}</span>
+            <Button size="sm" variant="secondary" onClick={reopen}>החזרה לתהליך</Button>
+          </div>
+          {!f.extras.vendor && (
+            <div className="biz-finish-row">
+              <label className="card-meta">קטגוריית ספק
+                <select className="input" aria-label="קטגוריית ספק" value={cat} onChange={(e) => setCat(e.target.value as VendorCategory)}>
+                  {VENDOR_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select></label>
+              {cat === 'home' && (
+                <label className="card-meta">תת־מקצוע
+                  <select className="input" aria-label="תת־מקצוע באחזקת הבית" value={sub} onChange={(e) => setSub(e.target.value)}>
+                    {HOME_SUB_TRADES.map((x) => <option key={x} value={x}>{x}</option>)}
+                  </select></label>
+              )}
+              <Button size="sm" disabled={busy} onClick={() => void addVendor()}>{busy ? 'מכניס…' : 'הכנס כספק'}</Button>
+            </div>
+          )}
+        </>
+      )}
+      {msg && <p className="card-meta" role="status">{msg}</p>}
+    </section>
+  )
+}
+const reasonText = (f: Fields) => (f.extras.result || f.extras.objection).trim()
