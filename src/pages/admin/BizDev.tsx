@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
@@ -290,7 +291,9 @@ export default function BizDev() {
   const [activity, setActivity] = useState<Record<string, Activity[]>>({})
   const [activityMissing, setActivityMissing] = useState(false)
   const [followAtMissing, setFollowAtMissing] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const [openId, setOpenId] = useState<string | null>(() => params.get('lead'))
+  useEffect(() => { const id = params.get('lead'); if (id) { setOpenId(id); const t = setTimeout(() => document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500); return () => clearTimeout(t) } }, [params])
   const [saving, setSaving] = useState(false)
   const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', follow_up_at: '', status: 'new', extras: emptyExtras(), owner: 'alon' })
   const [form, setForm] = useState<Fields>(blank)
@@ -409,9 +412,9 @@ export default function BizDev() {
   }
 
   const followOf = (r: Row) => fieldsOf(r).follow_up_on
-  const dueRows = rows.filter((r) => r.status !== 'joined' && r.status !== 'not_relevant' && dueState(followOf(r), r.status))
+  const dueRows = rows.filter((r) => r.status !== 'joined' && r.status !== 'not_relevant' && followOf(r))
   useEffect(() => {
-    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { name: r.name, phone: r.phone, followUpOn: f.follow_up_on, nextStep: f.next_step } }))
+    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { id: r.id, name: r.name, phone: r.phone, followUpOn: f.follow_up_on, nextStep: f.next_step } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueRows.map((r) => `${r.id}${followOf(r)}`).join(',')])
   const effOf = (r: Row): EffStatus => fieldsOf(r).status
@@ -624,7 +627,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   if ((f.status === 'not_relevant' || f.status === 'joined') && !expanded) {
     const ok = f.status === 'joined'
     return (
-      <article className={`lead lead-card ${ok ? 'tone-after biz-joined-row' : 'tone-irrelevant'} lead-irrelevant-row`}>
+      <article id={`lead-${row.id}`} className={`lead lead-card ${ok ? 'tone-after biz-joined-row' : 'tone-irrelevant'} lead-irrelevant-row`}>
         <span className={`lead-badge ${f.status}`}>{ok ? 'הסתיים – מתאים' : 'הסתיים – לא מתאים'}</span>
         <strong className="lead-irrelevant-name">{f.name}</strong>
         <span className="lead-irrelevant-reason">{ok && f.extras.vendor ? `הוכנס כספק ✓ · ${f.extras.vendor}` : history}{reason.trim() && !ok ? ` · ${reason.trim()}` : ''}</span>
@@ -636,7 +639,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   }
   const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`].filter(Boolean).join(' · ')
   return (
-    <article className={`lead lead-card compact-card biz-compact ${f.status} tone-${tone}`}>
+    <article id={`lead-${row.id}`} className={`lead lead-card compact-card biz-compact ${f.status} tone-${tone}`}>
       <div className="lead-card-head biz-card-head">
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
         <strong className="lead-name">{f.name}</strong>
