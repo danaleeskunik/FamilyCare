@@ -137,7 +137,7 @@ function ClientForm({ editId, initial, ordererName, ordererPhone, preset }: { ed
   const str = (k: string) => (i[k] == null ? '' : String(i[k]))
   const existingTrial = str('trial_ends_on')
   const [v, setV] = useState({
-    name: str('full_name') || preset?.clientName || '', birthDate: str('birth_date'), regionId: str('region_id'), planId: str('plan_id') || preset?.planId || 'basic',
+    name: str('full_name') || preset?.clientName || '', birthDate: str('birth_date'), residence: str('residence') || preset?.area || '', regionId: str('region_id'), planId: str('plan_id') || preset?.planId || 'basic',
     trial: editId ? !!existingTrial && existingTrial >= TODAY : false, companionId: str('regular_companion_id'), orderer: ordererName ?? '', ordererPhone: ordererPhone ?? '',
     phone: str('phone'), address: str('address') || preset?.address || '', buildingCode: str('building_code'), dependency: str('dependency_level'),
     mobilityNotes: str('mobility_notes') || preset?.mobilityNotes || '', cognitiveNotes: str('cognitive_notes') || preset?.cognitiveNotes || '', cap: str('monthly_budget_cap'), cardLast4: str('card_last4'),
@@ -159,7 +159,7 @@ function ClientForm({ editId, initial, ordererName, ordererPhone, preset }: { ed
       const age = Math.floor((parseISO(TODAY).getTime() - parseISO(v.birthDate).getTime()) / (365.25 * 86400000))
       if (age < 50 || age > 110) e.birthDate = 'הזיני תאריך לידה שמתאים לגיל 50–110'
     }
-    if (!v.regionId) e.regionId = 'בחרי אזור'
+    if (!v.residence.trim()) e.residence = REQUIRED
     if (!v.orderer.trim()) e.orderer = REQUIRED
     if (v.cardLast4 && !/^\d{4}$/.test(v.cardLast4)) e.cardLast4 = 'ארבע ספרות אחרונות בלבד'
     if (v.cap && !(Number(v.cap) >= 0)) e.cap = 'הזיני סכום תקין'
@@ -167,7 +167,7 @@ function ClientForm({ editId, initial, ordererName, ordererPhone, preset }: { ed
     if (Object.keys(e).length) document.querySelector('dialog.modal[open] .modal-body')?.scrollTo({ top: 0, behavior: 'smooth' })
     return Object.keys(e).length === 0
   }
-  const FIELD_LABELS: Record<string, string> = { name: 'שם מלא', birthDate: 'תאריך לידה', regionId: 'אזור', orderer: 'מזמין/ת השירות', cap: 'תקרה חודשית', cardLast4: 'ספרות הכרטיס' }
+  const FIELD_LABELS: Record<string, string> = { name: 'שם מלא', birthDate: 'תאריך לידה', residence: 'מקום מגורים', orderer: 'מזמין/ת השירות', cap: 'תקרה חודשית', cardLast4: 'ספרות הכרטיס' }
   const missing = Object.keys(err).map((k) => FIELD_LABELS[k]).filter(Boolean)
 
   const toQuestionnaire = () => { if (validate()) setStep(2) }
@@ -178,7 +178,7 @@ function ClientForm({ editId, initial, ordererName, ordererPhone, preset }: { ed
     const monthAhead = new Date(); monthAhead.setMonth(monthAhead.getMonth() + 1)
     const trialEndsOn = !v.trial ? null : existingTrial && existingTrial >= TODAY ? existingTrial : monthAhead.toISOString().slice(0, 10)
     const savedId = await saveClient(editId, {
-      name, birthDate: v.birthDate, regionId: Number(v.regionId), planId: v.planId, trialEndsOn, companionId: v.companionId, orderer: v.orderer.trim(), ordererPhone: v.ordererPhone.trim(),
+      name, birthDate: v.birthDate, residence: v.residence.trim(), regionId: regions.find((r) => r.name === v.residence.trim())?.id ?? (v.regionId ? Number(v.regionId) : null), planId: v.planId, trialEndsOn, companionId: v.companionId, orderer: v.orderer.trim(), ordererPhone: v.ordererPhone.trim(),
       phone: v.phone, address: v.address, buildingCode: v.buildingCode, dependency: v.dependency, mobilityNotes: v.mobilityNotes, cognitiveNotes: v.cognitiveNotes, cap: v.cap, cardLast4: v.cardLast4,
     })
     if (!savedId) return
@@ -228,7 +228,7 @@ function ClientForm({ editId, initial, ordererName, ordererPhone, preset }: { ed
       {missing.length > 0 && <div className="full"><Callout tone="warning" title="צריך להשלים כמה פרטים לפני שממשיכים">{missing.join(' · ')}</Callout></div>}
       <div className="full"><TextField label="שם מלא" value={v.name} onChange={(e) => set('name')(e.target.value)} error={err.name} /></div>
       <TextField label="תאריך לידה" type="date" value={v.birthDate} onChange={(e) => set('birthDate')(e.target.value)} error={err.birthDate} />
-      <SelectField label="אזור" value={v.regionId} onChange={set('regionId')} options={regions.map((r) => ({ value: String(r.id), label: r.name }))} placeholder="בחרי אזור" error={err.regionId} />
+      <TextField label="מקום מגורים" value={v.residence} onChange={(e) => set('residence')(e.target.value)} error={err.residence} placeholder="למשל: רמת השרון" />
       <SelectField label="מסלול" value={v.planId} onChange={set('planId')} options={plans.map((p) => ({ value: p.id, label: p.name }))} />
       <SelectField label="מלווה קבוע/ה" value={v.companionId} onChange={set('companionId')} options={assignable.map((s) => ({ value: s.id, label: s.name }))} placeholder="עדיין ללא" />
       <div className="full"><TextField label="מזמין/ת השירות" value={v.orderer} onChange={(e) => set('orderer')(e.target.value)} error={err.orderer} hint="בן או בת משפחה שמזמינים ומקבלים את החשבוניות" /></div>
@@ -282,7 +282,6 @@ function VendorForm({ editId, initial }: { editId: string | null; initial?: { ve
     if (!name) e.name = REQUIRED
     else if (vendors.some((x) => x.name === name && x.id !== editId)) e.name = 'ספק בשם הזה כבר קיים'
     if (!v.trade.trim()) e.trade = REQUIRED
-    if (!v.regionIds.length) e.regionIds = 'בחרי לפחות אזור אחד'
     if (v.email.trim() && !/^\S+@\S+\.\S+$/.test(v.email.trim())) e.email = 'כתובת מייל לא תקינה'
     if (v.since && v.since > TODAY) e.since = 'התאריך עוד לא הגיע'
     if (!v.license) e.license = 'הזיני תוקף רישיון'
@@ -446,14 +445,14 @@ function StaffHr({ staffId, notes, onNotes }: { staffId: string; notes: string; 
   )
 }
 
-function StaffForm({ editId, initial, preset }: { editId: string | null; initial?: { staff: Record<string, unknown>; regionIds: number[] }; preset?: Record<string, string> }) {
-  const { staff, regions, saveStaff, closeForm, notify } = useStore()
+function StaffForm({ editId, initial, preset }: { editId: string | null; initial?: { staff: Record<string, unknown>; regionIds: number[]; regionNames?: string[] }; preset?: Record<string, string> }) {
+  const { staff, saveStaff, closeForm, notify } = useStore()
   const s0 = initial?.staff ?? {}
   const prof = s0.profiles as { email: string | null } | { email: string | null }[] | null | undefined
   const currentEmail = (Array.isArray(prof) ? prof[0]?.email : prof?.email) ?? null
   const [v, setV] = useState({
     status: (s0.status as string) ?? 'before_interview', name: (s0.full_name as string) ?? preset?.name ?? '', jobTitle: (s0.job_title as string) ?? JOB_TITLES[0].value, gender: (s0.gender as string) ?? 'f',
-    phone: (s0.phone as string) ?? preset?.phone ?? '', languages: ((s0.languages as string[]) ?? []).join(', ') || preset?.languages || '', regionIds: initial?.regionIds ?? ([] as number[]),
+    phone: (s0.phone as string) ?? preset?.phone ?? '', languages: ((s0.languages as string[]) ?? []).join(', ') || preset?.languages || '', workArea: (s0.work_area as string) || (initial?.regionNames ?? []).join(', ') || preset?.area || '',
     email: currentEmail ?? preset?.email ?? '',
   })
   const [notes, setNotes] = useState(preset?.notes ?? '')
@@ -471,11 +470,10 @@ function StaffForm({ editId, initial, preset }: { editId: string | null; initial
     if (!name) e.name = REQUIRED
     else if (staff.some((x) => x.name === name && x.id !== editId)) e.name = 'מלווה בשם הזה כבר קיים/ת'
     if (!v.languages.trim()) e.languages = REQUIRED
-    if (!v.regionIds.length) e.regionIds = 'בחרי לפחות אזור אחד'
     if (v.email.trim() && !/^\S+@\S+\.\S+$/.test(v.email.trim())) e.email = 'כתובת אימייל לא תקינה'
     setErr(e)
     if (Object.keys(e).length) return
-    const ok = await saveStaff(editId, { status: v.status, name, jobTitle: v.jobTitle, gender: v.gender, phone: v.phone, languages: v.languages, regionIds: v.regionIds, email: v.email, currentEmail })
+    const ok = await saveStaff(editId, { status: v.status, name, jobTitle: v.jobTitle, gender: v.gender, phone: v.phone, languages: v.languages, workArea: v.workArea.trim(), email: v.email, currentEmail })
     if (!ok) return
     if ((editId && notesLoaded) || (!editId && notes.trim())) {
       let sid = editId
@@ -494,14 +492,14 @@ function StaffForm({ editId, initial, preset }: { editId: string | null; initial
 
   return (
     <FormShell title={editId ? 'עריכת מלווה' : 'מלווה חדש/ה'} onSubmit={submit} submitLabel={editId ? 'שמירה' : 'הוספת מלווה'}>
-      {!editId && preset?.notes && <div className="full notice">הועבר מלקוחות חדשים / לידים, הפרטים מולאו מהליד. סטטוס לפני ראיון{preset.area ? `, מקום מגורים מהליד: ${preset.area}` : ''}. לבחור אזור פעילות ולשמור.</div>}
+      {!editId && preset?.notes && <div className="full notice">הועבר מלקוחות חדשים / לידים, הפרטים מולאו מהליד. סטטוס לפני ראיון{preset.area ? `, מקום מגורים מהליד: ${preset.area}` : ''}. למלא אזור עבודה לפי הראיון ולשמור.</div>}
       <div className="full"><TextField label="שם מלא" value={v.name} onChange={(e) => set('name')(e.target.value)} error={err.name} /></div>
       <div className="full"><SelectField label="סטטוס" value={v.status} onChange={set('status')} options={STAFF_STATUS.map((x) => ({ value: x.value, label: x.label }))} /></div>
       <SelectField label="תפקיד" value={v.jobTitle} onChange={set('jobTitle')} options={JOB_TITLES} />
       <SelectField label="מגדר" value={v.gender} onChange={set('gender')} options={[{ value: 'f', label: 'אישה' }, { value: 'm', label: 'גבר' }]} />
       <TextField label="טלפון" type="tel" dir="ltr" value={v.phone} onChange={(e) => set('phone')(e.target.value)} placeholder="052-000-0000" />
       <TextField label="שפות" value={v.languages} onChange={(e) => set('languages')(e.target.value)} error={err.languages} placeholder="עברית, אנגלית" hint="מופרדות בפסיק" />
-      <div className="full"><CheckGroup label="אזורי פעילות" options={regions.map((r) => ({ value: r.id, label: r.name }))} value={v.regionIds} onChange={set('regionIds')} error={err.regionIds} /></div>
+      <div className="full"><TextField label="אזור עבודה" value={v.workArea} onChange={(e) => set('workArea')(e.target.value)} placeholder="למשל: רמת השרון, הרצליה וצפון תל אביב" hint="טקסט חופשי, ממלאים לפי הראיון" /></div>
       {editId && <StaffPhoto staffId={editId} current={(s0.photo_path as string) ?? null} name={v.name || 'מלווה'} />}
       <div className="full"><TextField label="אימייל להתחברות לאפליקציה" type="email" dir="ltr" value={v.email} onChange={(e) => set('email')(e.target.value)} error={err.email}
         hint={currentEmail ? 'החשבון מחובר. מחיקת האימייל תנתק את הגישה.' : 'קודם יוצרים משתמש ב-Supabase ← Authentication ← Add user, ואז מזינים כאן את אותו אימייל.'} /></div>
