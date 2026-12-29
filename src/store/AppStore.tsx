@@ -362,7 +362,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (t) setPendingDelete({ kind, id, name: `${t.task} — ${t.client}, ${formatDM(parseISO(t.date))} ${t.time}`, warning: 'המשימה תימחק מהלוח ומלוח השנה.' })
     } else if (kind === 'client') {
       const c = data.clients.find((x) => x.id === id)
-      if (c) setPendingDelete({ kind, id, name: c.name, warning: 'יימחקו גם התיק הרפואי, ההעדפות, אנשי הקשר וההערות. אי אפשר לבטל. אם יש ללקוח/ה משימות או חשבוניות, המחיקה תיחסם.' })
+      if (c) setPendingDelete({ kind, id, name: c.name, warning: 'יימחקו גם התיק הרפואי, ההעדפות, אנשי הקשר, ההערות, המשימות והחשבוניות. אי אפשר לבטל.' })
     } else if (kind === 'vendor') {
       const v = data.vendors.find((x) => x.id === id)
       if (v) setPendingDelete({ kind, id, name: v.name, warning: 'המשימות שמשויכות לספק יישארו, בלי ספק.' })
@@ -381,7 +381,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const confirmDelete = useCallback(async () => {
     if (!pendingDelete) return
     const { kind, id, name } = pendingDelete
-    const { error } = await supabase.from(TABLE[kind]).delete().eq('id', id)
+    let error = null
+    if (kind === 'client') {
+      // Full delete (owner + password already checked in DeleteHost):
+      // remove the restrict-linked rows first, then the client.
+      const rpc = await supabase.rpc('delete_client_full', { p_client_id: id })
+      if (rpc.error && rpc.error.code !== 'PGRST202') error = rpc.error
+      if (rpc.error?.code === 'PGRST202') {
+        // Migration 0056 not run yet: sequential fallback.
+        const inv = await supabase.from('invoices').delete().eq('client_id', id)
+        const tsk = inv.error ? inv : await supabase.from('tasks').delete().eq('client_id', id)
+        const cli = tsk.error ? tsk : await supabase.from('clients').delete().eq('id', id)
+        error = cli.error
+      }
+    } else {
+      error = (await supabase.from(TABLE[kind]).delete().eq('id', id)).error
+    }
     setPendingDelete(null)
     if (error) {
       console.error('delete failed', error)
