@@ -68,7 +68,7 @@ const extLink = (href: string) => (/^https?:/.test(href) ? { target: '_blank', r
 
 /** One contact button. Without a configured value it renders as a visible-but-inactive "coming soon" button. */
 export function ContactBtn({ href, icon, variant = 'primary', where, children }: { href: string | null; icon: IconName; variant?: 'primary' | 'ghost'; where?: string; children: ReactNode }) {
-  if (href) return <a className={`lp-btn ${variant}`} href={href} data-track={where} {...extLink(href)}><Ico name={icon} size={20} /> {children}</a>
+  if (href) return <a className={`lp-btn ${variant}${href.includes('wa.me') ? ' wa' : ''}`} href={href} data-track={where} {...extLink(href)}><Ico name={icon} size={20} /> {children}</a>
   return <span className={`lp-btn ${variant} pending`} role="link" aria-disabled="true" title="פרטי הקשר יתווספו בקרוב"><Ico name={icon} size={20} /> {children}</span>
 }
 

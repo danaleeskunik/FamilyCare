@@ -388,7 +388,8 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-expand { background: none; border: 0; color: #0b6e63; font: 700 16px var(--font-ui); cursor: pointer; padding: 6px 0; }
 .lead-pills { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 10px; }
 .lead-pill { display: inline-flex; align-items: center; border: 2px solid #0b6e63; color: #0b6e63; background: #fff; border-radius: 999px; padding: 8px 18px; font-weight: 700; text-decoration: none; cursor: pointer; font-family: var(--font-ui); font-size: 15px; }
-.lead-pill.wa { background: #159947; border-color: #159947; color: #fff; }
+.lead-pill.wa { background: #e8f5ec; border-color: #b9dfc4; color: #14532d; }
+.chip.wa { background: #e8f5ec; border-color: #b9dfc4; color: #14532d; }
 .lead-pill.big { padding: 10px 20px; }
 .lead-section { margin: 10px 0 0; font-size: 20px; color: #173f3a; }
 .lead-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 4px 16px; width: 100%; margin: 4px 0; }
@@ -408,7 +409,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 /* Marketing tab (preview-approved): small cards, click opens large, videos, WhatsApp link */
 .mkt-head h2 { margin: 0; font-size: 34px; color: #173f3a; }
 .mkt-head p { margin: 4px 0 0; color: var(--ink-3); font-size: 16px; }
-.mkt-whatsapp { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #e7f8ef, #e2f4f1); border: 1.5px solid #25d366; box-shadow: var(--shadow-card); }
+.mkt-whatsapp { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #e7f8ef, #e2f4f1); border: 1.5px solid #b9dfc4; box-shadow: var(--shadow-card); }
 .mkt-whatsapp-text { display: flex; flex-direction: column; gap: 5px; min-width: min(520px, 100%); }
 .mkt-whatsapp-text strong { font-size: 19px; color: #14532d; }
 .mkt-whatsapp-text .mkt-site-link { font-size: 20px; font-weight: 700; color: #087f5b; text-align: start; overflow-wrap: anywhere; }

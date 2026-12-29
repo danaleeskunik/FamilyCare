@@ -127,7 +127,7 @@ export default function Vendors() {
                 <div className="stack" style={{ gap: 10 }}>
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                     {v.phone && <a className="chip" href={`tel:${v.phone}`}>{v.phone}</a>}
-                    {v.phone && <a className="chip" href={wa(v.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
+                    {v.phone && <a className="chip wa" href={wa(v.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
                     {v.email && <a className="chip" href={`mailto:${v.email}`}>מייל</a>}
                     {v.website && <a className="chip" href={v.website} target="_blank" rel="noreferrer">אתר</a>}
                     <Link className="chip" to={`/admin/vendors/${v.id}`}>תיק הספק</Link>

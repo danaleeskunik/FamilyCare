@@ -183,8 +183,10 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .lp-plan-cta { margin-top: 14px; align-self: stretch; }
 .lp-plan ul { margin-bottom: 28px; }
 .lp-fine a { color: var(--brand-link); text-decoration: underline; text-underline-offset: 3px; }
-.lp-fab { position: fixed; z-index: 40; inset-inline-end: 16px; inset-block-end: calc(16px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px; border-radius: 999px; background: var(--brand-bright); color: var(--on-bright); box-shadow: var(--shadow-lift); font: 500 16px/1 var(--font-ui); }
-.lp-fab:hover { background: #4BD3CB; color: var(--on-bright); }
+.lp-btn.wa, .lp-btn.primary.wa, .lp-btn.ghost.wa { background: #e8f5ec; border-color: #b9dfc4; color: #14532d; }
+.lp-btn.wa:hover, .lp-btn.primary.wa:hover, .lp-btn.ghost.wa:hover { background: #dcf0e2; color: #14532d; }
+.lp-fab { position: fixed; z-index: 40; inset-inline-end: 16px; inset-block-end: calc(16px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px; border-radius: 999px; background: #e8f5ec; color: #14532d; border: 1.5px solid #b9dfc4; box-shadow: var(--shadow-lift); font: 500 16px/1 var(--font-ui); }
+.lp-fab:hover { background: #dcf0e2; color: #14532d; }
 .lp-fab:focus-visible { outline: 3px solid var(--brand-header); outline-offset: 3px; }
 
 /* Five value cards: three on the first row, two centred below */
