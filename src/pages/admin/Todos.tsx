@@ -34,19 +34,21 @@ export default function Todos() {
       const { data: leads } = await supabase.from('leads').select('id,name,phone,status,kind,follow_up_on,follow_up_at')
       if (leads) {
         type LeadRow = { id: string; name: string; phone: string | null; status: string; kind: string | null; follow_up_on: string | null; follow_up_at: string | null }
+        const norm = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase()
+        const digits = (x: string | null | undefined) => (x ?? '').replace(/\D/g, '').replace(/^972/, '0')
         const byTitle = new Map<string, LeadRow>()
         for (const l of leads as LeadRow[]) {
-          byTitle.set(`מעקב לקוח חדש: ${l.name}`, l)
-          byTitle.set(`מעקב פיתוח עסקי: ${l.name}`, l)
+          byTitle.set(norm(`מעקב לקוח חדש: ${l.name}`), l)
+          byTitle.set(norm(`מעקב פיתוח עסקי: ${l.name}`), l)
         }
         list = await Promise.all(list.map(async (t) => {
           if (t.done) return t
-          const lead = byTitle.get(t.title) ?? (leads as LeadRow[]).find((l) => t.link?.includes(`lead=${l.id}`))
+          const lead = (leads as LeadRow[]).find((l) => t.link?.includes(`lead=${l.id}`)) ?? byTitle.get(norm(t.title)) ?? (leads as LeadRow[]).find((l) => digits(l.phone).length >= 9 && digits(t.details).includes(digits(l.phone)))
           if (!lead) return t
           const tab = lead.kind === 'partner' ? '/admin/bizdev' : '/admin/leads'
           const link = `${tab}?lead=${lead.id}`
           const dueOn = (lead.follow_up_at || lead.follow_up_on || '').slice(0, 10) || null
-          const closed = lead.status === 'joined' || lead.status === 'not_relevant' || !dueOn
+          const closed = ['joined', 'not_relevant', 'closed', 'irrelevant', 'lost', 'archived', 'done'].includes(lead.status) || !dueOn
           if (closed) {
             await supabase.from('admin_todos').update({ done: true, link, updated_at: new Date().toISOString() }).eq('id', t.id)
             return { ...t, done: true, link }
@@ -91,7 +93,9 @@ export default function Todos() {
     )
   }
 
-  const byDate = (a: Todo, b: Todo) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31')
+  // Overdue first (oldest first), then today, then future in order, no date last.
+  const rank = (t: Todo) => (!t.dueOn ? 3 : t.dueOn < TODAY ? 0 : t.dueOn === TODAY ? 1 : 2)
+  const byDate = (a: Todo, b: Todo) => rank(a) - rank(b) || (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31')
   const open = items.filter((t) => !t.done).sort(byDate)
   const done = items.filter((t) => t.done).sort(byDate)
   const due = (t: Todo) => {
@@ -103,7 +107,7 @@ export default function Todos() {
     <div key={t.id} className="row" style={{ gap: 12, alignItems: 'flex-start', padding: '12px 18px', borderTop: '1px solid var(--border-card)' }}>
       <input type="checkbox" checked={t.done} onChange={() => void toggle(t)} aria-label={`סימון ״${t.title}״ כבוצע`} style={{ width: 22, height: 22, marginTop: 2 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-2)' : undefined }}>{t.title} {due(t)}</div>
+        <div style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-2)' : undefined }}>{t.link && !t.done ? <Link to={t.link} style={{ color: 'inherit' }}>{t.title}</Link> : t.title} {due(t)}</div>
         {t.details && <p className="card-meta" style={{ marginTop: 4, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.details}</p>}
         {t.link && !t.done && <Link className="btn secondary sm" style={{ marginTop: 8 }} to={t.link}>פתיחה</Link>}
       </div>
