@@ -55,13 +55,20 @@ export type DueLead = { id?: string; name: string; phone?: string | null; follow
  *  at the top. New tasks are created only when due (today/past); an existing
  *  task is updated to the future date and sorts by it. The link opens the
  *  specific card (?lead=<id>), not just the tab. */
-export async function ensureFollowUpTodos(kindLabel: string, link: string, due: DueLead[]) {
-  if (due.length === 0) return
+export async function ensureFollowUpTodos(kindLabel: string, link: string, due: DueLead[], closed: { id?: string; name: string }[] = []) {
+  if (due.length === 0 && closed.length === 0) return
   try {
     const { data, error } = await supabase.from('admin_todos').select('id,title,due_on,link,done')
     if (error) return
     const rows = (data ?? []) as { id: string; title: string; due_on: string | null; link: string | null; done: boolean }[]
     const today = todayISO()
+    // Closed / not-relevant leads: their follow-up task closes, never stays overdue.
+    for (const c of closed) {
+      const title = `מעקב ${kindLabel}: ${c.name}`
+      for (const t of rows.filter((t) => !t.done && (t.title.trim().toLowerCase() === title.trim().toLowerCase() || (c.id && (t.link ?? '').includes(`lead=${c.id}`))))) {
+        await supabase.from('admin_todos').update({ done: true, updated_at: new Date().toISOString() }).eq('id', t.id)
+      }
+    }
     const fresh: { title: string; details: string | null; due_on: string; link: string }[] = []
     for (const l of due) {
       const title = `מעקב ${kindLabel}: ${l.name}`
