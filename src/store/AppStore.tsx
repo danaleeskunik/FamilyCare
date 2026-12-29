@@ -8,11 +8,11 @@ import { useAuth } from './AuthStore'
 export type TaskInput = { clientId: string; date: string; time: string; title: string; regionId: number; staffId: string; vendorId: string; status: string; checkedIn: string; checkedOut: string; location?: string }
 export type SlotInput = { clientId: string; weekday: number; start: string; end: string; purpose: string; staffId: string; validFrom: string; validTo: string; active: boolean }
 export type ClientInput = {
-  name: string; birthDate: string; regionId: number; planId: string; trialEndsOn: string | null; companionId: string; orderer: string; ordererPhone: string
+  name: string; birthDate: string; residence: string; regionId: number | null; planId: string; trialEndsOn: string | null; companionId: string; orderer: string; ordererPhone: string
   phone: string; address: string; buildingCode: string; dependency: string; mobilityNotes: string; cognitiveNotes: string; cap: string; cardLast4: string
 }
 export type VendorInput = { name: string; trade: string; regionIds: number[]; licenseExpiry: string; insuranceExpiry: string; contact: Record<string, string | null>; prices: { id?: string; label: string; amount: number }[]; category?: string; subTrade?: string; owner?: string; recommended?: boolean }
-export type StaffInput = { status: string; name: string; jobTitle: string; gender: string; phone: string; languages: string; regionIds: number[]; email: string; currentEmail: string | null }
+export type StaffInput = { status: string; name: string; jobTitle: string; gender: string; phone: string; languages: string; workArea: string; email: string; currentEmail: string | null }
 
 export type ItemInput = { clientId: string; kind: string; title: string; eventDate: string; dueDate: string; assigneeId: string; vendorId: string; status: string; notes: string }
 export type FormKind = 'task' | 'client' | 'vendor' | 'staff' | 'slot' | 'item'
@@ -152,7 +152,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const saveClient = useCallback(async (id: string | null, c: ClientInput) => {
     const row = {
-      full_name: c.name, birth_date: c.birthDate, region_id: c.regionId, plan_id: c.planId, trial_ends_on: c.trialEndsOn,
+      full_name: c.name, birth_date: c.birthDate, residence: nul(c.residence), region_id: c.regionId, plan_id: c.planId, trial_ends_on: c.trialEndsOn,
       regular_companion_id: c.companionId || null, phone: nul(c.phone), address: nul(c.address), building_code: nul(c.buildingCode),
       dependency_level: c.dependency || null, mobility_notes: nul(c.mobilityNotes), cognitive_notes: nul(c.cognitiveNotes),
     }
@@ -240,7 +240,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const saveStaff = useCallback(async (id: string | null, s: StaffInput) => {
     const row = {
-      full_name: s.name, status: s.status, job_title: s.jobTitle, gender: s.gender || null, phone: nul(s.phone),
+      full_name: s.name, status: s.status, job_title: s.jobTitle, gender: s.gender || null, phone: nul(s.phone), work_area: nul(s.workArea),
       languages: s.languages.split(/[,،]/).map((x) => x.trim()).filter(Boolean),
     }
     let sid = id
@@ -252,11 +252,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (error) return fail('create staff', error)
       sid = created.id
     }
-    const linkErr = await syncLinks('staff_regions', 'staff_id', sid!, 'region_id', s.regionIds)
-    if (linkErr) {
-      if (!id) await supabase.from('staff_members').delete().eq('id', sid!)
-      return fail('staff regions', linkErr)
-    }
+    // staff_regions links are kept as-is (existing values preserved); work area is free text now.
     // Sign-in account: link / unlink only when the email changed. The staff record is already saved, so a
     // failure here is reported but does not undo it.
     const email = s.email.trim().toLowerCase()
