@@ -26,7 +26,40 @@ export default function Todos() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('admin_todos').select('*').order('due_on', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true })
     if (error) { if (missing(error)) setSetup(true); else notify('לא הצלחנו לטעון את המשימות'); setLoading(false); return }
-    setItems((data as Row[]).map(fromRow)); setLoading(false)
+    let list = (data as Row[]).map(fromRow)
+    // Reconcile follow-up tasks with the lead's current date: a meeting moved
+    // to a future date (e.g. יורם, 11.1) must move its task with it, not stay
+    // overdue at the top with the old date. Link opens the specific card.
+    try {
+      const { data: leads } = await supabase.from('leads').select('id,name,phone,status,kind,follow_up_on,follow_up_at')
+      if (leads) {
+        type LeadRow = { id: string; name: string; phone: string | null; status: string; kind: string | null; follow_up_on: string | null; follow_up_at: string | null }
+        const byTitle = new Map<string, LeadRow>()
+        for (const l of leads as LeadRow[]) {
+          byTitle.set(`מעקב לקוח חדש: ${l.name}`, l)
+          byTitle.set(`מעקב פיתוח עסקי: ${l.name}`, l)
+        }
+        list = await Promise.all(list.map(async (t) => {
+          if (t.done) return t
+          const lead = byTitle.get(t.title) ?? (leads as LeadRow[]).find((l) => t.link?.includes(`lead=${l.id}`))
+          if (!lead) return t
+          const tab = lead.kind === 'partner' ? '/admin/bizdev' : '/admin/leads'
+          const link = `${tab}?lead=${lead.id}`
+          const dueOn = (lead.follow_up_at || lead.follow_up_on || '').slice(0, 10) || null
+          const closed = lead.status === 'joined' || lead.status === 'not_relevant' || !dueOn
+          if (closed) {
+            await supabase.from('admin_todos').update({ done: true, link, updated_at: new Date().toISOString() }).eq('id', t.id)
+            return { ...t, done: true, link }
+          }
+          if (t.dueOn !== dueOn || t.link !== link) {
+            await supabase.from('admin_todos').update({ due_on: dueOn, link, updated_at: new Date().toISOString() }).eq('id', t.id)
+            return { ...t, dueOn, link }
+          }
+          return t
+        }))
+      }
+    } catch { /* reconciliation must never break the list */ }
+    setItems(list); setLoading(false)
   }, [notify])
   useEffect(() => { void load() }, [load])
 
