@@ -47,28 +47,38 @@ export function waReminderHref(parts: { kind: string; name: string; phone?: stri
   return `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(text)}`
 }
 
-export type DueLead = { name: string; phone?: string | null; followUpOn: string; nextStep?: string }
+export type DueLead = { id?: string; name: string; phone?: string | null; followUpOn: string; nextStep?: string }
 
-/** Hook due follow-ups into the existing "משימות לטיפול" list: one open task per
- *  lead+date, created when an admin opens the tab (migration 0052 also does this
- *  daily by cron + email, so it works even if nobody opens the app). */
+/** Hook follow-ups into "משימות לטיפול": one open task per lead. The task date
+ *  always follows the lead's current follow-up date — if a meeting was moved
+ *  (e.g. to 11.1), the existing task moves with it instead of staying overdue
+ *  at the top. New tasks are created only when due (today/past); an existing
+ *  task is updated to the future date and sorts by it. The link opens the
+ *  specific card (?lead=<id>), not just the tab. */
 export async function ensureFollowUpTodos(kindLabel: string, link: string, due: DueLead[]) {
   if (due.length === 0) return
   try {
-    const { data, error } = await supabase.from('admin_todos').select('title,due_on,link')
+    const { data, error } = await supabase.from('admin_todos').select('id,title,due_on,link,done')
     if (error) return
-    const existing = new Set((data ?? []).map((t: { title: string; due_on: string | null }) => `${t.title}|${t.due_on ?? ''}`))
-    const fresh = due
-      .map((l) => ({
-        title: `מעקב ${kindLabel}: ${l.name}`,
-        details: [l.phone ? `טלפון: ${l.phone}` : '', l.nextStep ? `צעד הבא: ${l.nextStep}` : ''].filter(Boolean).join('\n') || null,
-        due_on: l.followUpOn, link,
-      }))
-      .filter((t) => !existing.has(`${t.title}|${t.due_on}`))
+    const rows = (data ?? []) as { id: string; title: string; due_on: string | null; link: string | null; done: boolean }[]
+    const today = todayISO()
+    const fresh: { title: string; details: string | null; due_on: string; link: string }[] = []
+    for (const l of due) {
+      const title = `מעקב ${kindLabel}: ${l.name}`
+      const cardLink = l.id ? `${link}?lead=${l.id}` : link
+      const details = [l.phone ? `טלפון: ${l.phone}` : '', l.nextStep ? `צעד הבא: ${l.nextStep}` : ''].filter(Boolean).join('\n') || null
+      const existing = rows.find((t) => !t.done && (t.title === title || (l.id && (t.link ?? '').includes(`lead=${l.id}`))))
+      if (existing) {
+        if (existing.due_on !== l.followUpOn || existing.link !== cardLink) {
+          await supabase.from('admin_todos').update({ due_on: l.followUpOn, details, link: cardLink, updated_at: new Date().toISOString() }).eq('id', existing.id)
+        }
+      } else if (l.followUpOn <= today) {
+        fresh.push({ title, details, due_on: l.followUpOn, link: cardLink })
+      }
+    }
     if (fresh.length === 0) return
     const ins = await supabase.from('admin_todos').insert(fresh)
     if (ins.error) {
-      // link column (migration 0045) may be missing; retry without it.
       await supabase.from('admin_todos').insert(fresh.map(({ link: _link, ...rest }) => rest))
     }
   } catch { /* reminders must never break the tab */ }
