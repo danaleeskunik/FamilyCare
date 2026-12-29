@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { channelOf } from '../../lib/source'
@@ -134,8 +135,8 @@ const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
 const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
 
-function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
-  lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
+function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
+  lead: Lead; autoOpen?: boolean; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
   onNotes: (id: string, text: string, x: Extras) => Promise<void>; onExtras: (id: string, x: Extras, baseNotes: string) => Promise<void>
   onIdentity: (id: string, name: string, phone: string) => Promise<void>; onDelete: (id: string) => void; onSetOwner: (id: string, owner: Owner) => void
 }) {
@@ -146,7 +147,9 @@ function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, o
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [confirming, setConfirming] = useState(false)
   // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(!!autoOpen)
+  const cardRef = useRef<HTMLElement>(null)
+  useEffect(() => { if (autoOpen) { setExpanded(true); const t = setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); return () => clearTimeout(t) } }, [autoOpen])
   const [showFollow, setShowFollow] = useState(false)
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -191,7 +194,7 @@ function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, o
   // Not relevant: one narrow red row (name + reason), expand to see/edit everything.
   if (tone === 'irrelevant' && !expanded) {
     return (
-      <article className="lead lead-card tone-irrelevant lead-irrelevant-row">
+      <article ref={cardRef} id={`lead-${lead.id}`} className="lead lead-card tone-irrelevant lead-irrelevant-row">
         <span className="lead-badge not_relevant">לא רלוונטי</span>
         <strong className="lead-irrelevant-name">{lead.name}</strong>
         <span className="lead-irrelevant-reason">{lead.lostReason.trim() || 'בלי סיבה'}</span>
@@ -202,7 +205,7 @@ function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, o
     )
   }
   return (
-    <article className={`lead lead-card compact-card ${lead.status} tone-${tone}`}>
+    <article ref={cardRef} id={`lead-${lead.id}`} className={`lead lead-card compact-card ${lead.status} tone-${tone}`}>
       <div className="lead-card-head">
         <span className="lead-badge-row">
           <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
@@ -304,6 +307,8 @@ export default function Leads() {
   const [ownerMissing, setOwnerMissing] = useState(false)
   const [royMissing, setRoyMissing] = useState(false)
   const [q, setQ] = useState('')
+  const [params] = useSearchParams()
+  const openLeadId = params.get('lead')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [status, setStatus] = useState<Status>('new')
@@ -461,9 +466,9 @@ export default function Leads() {
     return [...m.entries()].sort((a, b) => b[1].month - a[1].month || b[1].total - a[1].total)
   }, [ofKind])
 
-  const dueLeads = ofKind.filter((l) => dueState(l.followUpOn, l.status))
+  const dueLeads = ofKind.filter((l) => l.followUpOn && l.status !== 'joined' && l.status !== 'not_relevant')
   useEffect(() => {
-    void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })))
+    void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ id: l.id, name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(',')])
   const ownerRank = (l: Lead) => (isRoy && l.owner !== 'alon' ? 0 : 1)
@@ -551,7 +556,7 @@ export default function Leads() {
         : <div className="lead-list lead-list-compact">{shown.map((l, i) => (
             <Fragment key={l.id}>
               {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
-              <LeadCard key={l.id} lead={l} onUpdate={update} onSetOwner={setOwner} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
+              <LeadCard key={l.id} lead={l} autoOpen={openLeadId === l.id} onUpdate={update} onSetOwner={setOwner} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
             </Fragment>
           ))}</div>}
       {channels.length > 0 && (
