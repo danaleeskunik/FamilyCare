@@ -293,7 +293,7 @@ export default function BizDev() {
   const [followAtMissing, setFollowAtMissing] = useState(false)
   const [params] = useSearchParams()
   const [openId, setOpenId] = useState<string | null>(() => params.get('lead'))
-  useEffect(() => { const id = params.get('lead'); if (id) { setOpenId(id); const t = setTimeout(() => document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500); return () => clearTimeout(t) } }, [params])
+  useEffect(() => { const id = params.get('lead'); if (id) { setOpenId(id); const timers = [100, 500, 1200, 2000].map((ms) => setTimeout(() => document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), ms)); return () => timers.forEach(clearTimeout) } }, [params])
   const [saving, setSaving] = useState(false)
   const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', follow_up_at: '', status: 'new', extras: emptyExtras(), owner: 'alon' })
   const [form, setForm] = useState<Fields>(blank)
@@ -414,9 +414,9 @@ export default function BizDev() {
   const followOf = (r: Row) => fieldsOf(r).follow_up_on
   const dueRows = rows.filter((r) => r.status !== 'joined' && r.status !== 'not_relevant' && followOf(r))
   useEffect(() => {
-    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { id: r.id, name: r.name, phone: r.phone, followUpOn: f.follow_up_on, nextStep: f.next_step } }))
+    void ensureFollowUpTodos('פיתוח עסקי', '/admin/bizdev', dueRows.map((r) => { const f = fieldsOf(r); return { id: r.id, name: r.name, phone: r.phone, followUpOn: f.follow_up_on, nextStep: f.next_step } }), rows.filter((r) => r.status === 'joined' || r.status === 'not_relevant').map((r) => ({ id: r.id, name: r.name })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dueRows.map((r) => `${r.id}${followOf(r)}`).join(',')])
+  }, [dueRows.map((r) => `${r.id}${followOf(r)}`).join(','), rows.map((r) => `${r.id}${r.status}`).join(',')])
   const effOf = (r: Row): EffStatus => fieldsOf(r).status
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length }
@@ -426,7 +426,7 @@ export default function BizDev() {
   }, [rows])
   const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(followOf(r), r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
   const famOf = (r: Row): Family => familyOf(r, fieldsOf(r))
-  const base = rows.filter((r) => (ownerFilter === 'all' || ownerOf(r) === ownerFilter) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const base = rows.filter((r) => r.id === params.get('lead') || ((ownerFilter === 'all' || ownerOf(r) === ownerFilter) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase()))))
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, prio, q, ownerFilter])
