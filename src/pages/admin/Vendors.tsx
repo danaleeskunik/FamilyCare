@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
-import { Badge, Button, Callout, Card, RowActions, StatCard, money } from '../../components/ui'
+import { Badge, Button, Callout, Card, RowActions, StatCard } from '../../components/ui'
 import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
 import { HOME_SUB_TRADES, VENDOR_CATEGORIES, vendorCategoryLabel, type Vendor, type VendorCategory } from '../../data/model'
 import { supabase } from '../../lib/supabase'
@@ -151,16 +151,6 @@ export default function Vendors() {
         {rows.length === 0 && <Card><div className="muted">לא נמצאו ספקים. אפשר לנסות קטגוריה אחרת או להוסיף ספק חדש.</div></Card>}
       </div>
 
-      <div className="grid cols-2" style={{ alignItems: 'start' }}>
-        <Card>
-          <div className="card-title" style={{ marginBottom: 6 }}>איך מחושב החיוב ללקוח</div>
-          <div className="kv"><span>עלות בעל המקצוע</span><span className="v">{money(1000)}</span></div>
-          <div className="kv faint"><span>תוספת זמינות 10%</span><span className="v">{money(100)}</span></div>
-          <div className="kv faint"><span>דמי ניהול 10%</span><span className="v">{money(110)}</span></div>
-          <div className="kv"><span>ליווי נציג — שעה ראשונה {money(300)} + נוספת {money(250)}</span><span className="v">{money(550)}</span></div>
-          <div className="kv total"><span>סה"כ ללקוח</span><span className="v">{money(1760)}</span></div>
-        </Card>
-      </div>
     </>
   )
 }
