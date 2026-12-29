@@ -463,12 +463,15 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-legend-dot.before { background: #d9f2e0; border: 2px solid #8fd6a4; }
 .lead-legend-dot.after { background: #eef7f0; border: 3px solid #0b6e3f; }
 .lead-legend-dot.irrelevant { background: #fff1f0; border: 2px solid #d92d20; }
-.lead-irrelevant-row { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; min-height: 0; }
+.lead-irrelevant-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-radius: 10px; min-height: 0; }
 .lead-irrelevant-name { font-size: 15px; font-weight: 700; color: #7a271a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .lead-irrelevant-row .lead-badge, .lead-irrelevant-row .lead-expand { flex: none; }
-.lead-irrelevant-reason { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b42318; font-size: 14px; }
-.lead-irrelevant-phone { color: #7a271a; font-size: 13px; text-decoration: none; white-space: nowrap; }
-.lead-irrelevant-row .lead-expand { padding: 2px 0; font-size: 14px; white-space: nowrap; }
+.lead-irrelevant-reason { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b42318; font-size: 14px; }
+.lead-irrelevant-phone { color: #7a271a; font-size: 13px; text-decoration: none; white-space: nowrap; direction: ltr; unicode-bidi: embed; }
+/* Narrow-row actions are real buttons, not stuck text (Alon 29.12 22:26) */
+.lead-irrelevant-row .lead-expand { padding: 5px 16px; font-size: 14px; font-weight: 700; white-space: nowrap; background: #fff; color: #0b6e63; border: 1.5px solid #0b6e63; border-radius: 999px; cursor: pointer; }
+.lead-irrelevant-row .lead-expand:hover { background: #e6f4f1; }
+.lead-irrelevant-row .lead-expand:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 @media (max-width: 700px) { .lead-irrelevant-phone { display: none; } }
 
 /* Leads header, Alon order 26.12.2026: title + small new cube, colours, search + status */
