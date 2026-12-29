@@ -588,8 +588,8 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-finish { border: 1px solid #cfe3d6; border-radius: 12px; padding: 10px 14px; background: #f7fbf8; display: flex; flex-direction: column; gap: 8px; }
 .biz-finish-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 
-/* Compact closed cards, leads + vendors only (Alon 29.12.2026: cards too tall,
-   serious screen waste). BizDev keeps its own spacing. Name and phone/WhatsApp
+/* Compact closed cards, leads + vendors + bizdev (Alon 29.12.2026: cards too tall,
+   serious screen waste). Name and phone/WhatsApp
    stay large and clear; only padding, gaps and empty rows shrink. */
 .lead-list-compact { gap: 8px; }
 .lead-card.compact-card { padding: 10px 14px; gap: 6px; border-radius: 14px; }
@@ -613,3 +613,13 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .vendor-compact .vendor-card-main { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; }
 .vendor-compact .vendor-price { font-size: 15px; }
 @media (max-width: 700px) { .compact-card .lead-name { font-size: 19px; } }
+
+/* BizDev compact like leads (Alon 29.12 21:46): closed card = name, status,
+   owner, follow-up traffic line, phone/WhatsApp/email. All prose detail
+   (history, summary, notes, meta) lives in the open card only. */
+.biz-compact .biz-card-head { gap: 2px 10px; }
+.biz-compact .lead-name { font-size: 20px; }
+.biz-compact .biz-follow-line { font-size: 20px; font-weight: 700; gap: 8px; line-height: 1.2; }
+.biz-compact .biz-history { font-size: 16px; }
+.biz-compact .biz-summary { font-size: 15px; }
+@media (max-width: 700px) { .biz-compact .biz-follow-line { font-size: 19px; } }
