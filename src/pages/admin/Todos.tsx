@@ -24,7 +24,7 @@ export default function Todos() {
   const [removing, setRemoving] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('admin_todos').select('*').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('admin_todos').select('*').order('due_on', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true })
     if (error) { if (missing(error)) setSetup(true); else notify('לא הצלחנו לטעון את המשימות'); setLoading(false); return }
     setItems((data as Row[]).map(fromRow)); setLoading(false)
   }, [notify])
@@ -58,8 +58,9 @@ export default function Todos() {
     )
   }
 
-  const open = items.filter((t) => !t.done).sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'))
-  const done = items.filter((t) => t.done)
+  const byDate = (a: Todo, b: Todo) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31')
+  const open = items.filter((t) => !t.done).sort(byDate)
+  const done = items.filter((t) => t.done).sort(byDate)
   const due = (t: Todo) => {
     if (!t.dueOn) return null
     const late = !t.done && t.dueOn < TODAY
