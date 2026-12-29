@@ -101,11 +101,11 @@ export default function Vendors() {
       </h2>
       <div className="muted">מומלץ ★ קודם, אחר כך דירוג · מוקפא בגלל רישיון/ביטוח יורד למטה באדום</div>
 
-      <div className="stack" style={{ gap: 12 }}>
+      <div className="stack" style={{ gap: 8 }}>
         {rows.map((v) => {
           const open = openId === v.id
           return (
-            <Card key={v.id} className="lead-card" style={v.licBad ? { borderColor: '#d92d20', background: '#fff1f0' } : undefined}>
+            <Card key={v.id} className="lead-card compact-card vendor-compact" style={v.licBad ? { borderColor: '#d92d20', background: '#fff1f0' } : undefined}>
               <div className="lead-badge-row">
                 <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   {v.recommended && <Badge tone="orange">★ מומלץ{v.rating !== '—' ? ` ${v.rating}` : ''}</Badge>}

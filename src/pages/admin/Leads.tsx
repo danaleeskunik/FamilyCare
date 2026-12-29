@@ -202,7 +202,7 @@ function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, o
     )
   }
   return (
-    <article className={`lead lead-card ${lead.status} tone-${tone}`}>
+    <article className={`lead lead-card compact-card ${lead.status} tone-${tone}`}>
       <div className="lead-card-head">
         <span className="lead-badge-row">
           <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
@@ -218,7 +218,7 @@ function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, o
             ['תקציב', lead.extras.budget_ok],
             ['נקבעה שיחה', lead.followUpOn ? `כן, ${fmtDay(lead.followUpOn)}` : lead.status === 'scheduled' ? 'כן' : 'לא'],
             ['הצעד הבא', lead.extras.next_step],
-          ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
+          ] as const).filter(([k, v]) => v && !(k === 'נקבעה שיחה' && v === 'לא')).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </div>
       <div className="lead-card-row">
@@ -548,7 +548,7 @@ export default function Leads() {
 
       {loading ? <p className="muted" role="status">טוענת…</p>
         : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. לוחצים על כפתור לקוח חדש למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
-        : <div className="lead-list">{shown.map((l, i) => (
+        : <div className="lead-list lead-list-compact">{shown.map((l, i) => (
             <Fragment key={l.id}>
               {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
               <LeadCard key={l.id} lead={l} onUpdate={update} onSetOwner={setOwner} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />

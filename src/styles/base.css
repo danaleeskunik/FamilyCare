@@ -587,3 +587,29 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-traffic-head.joined { color: #0b6e3f; }
 .biz-finish { border: 1px solid #cfe3d6; border-radius: 12px; padding: 10px 14px; background: #f7fbf8; display: flex; flex-direction: column; gap: 8px; }
 .biz-finish-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+
+/* Compact closed cards, leads + vendors only (Alon 29.12.2026: cards too tall,
+   serious screen waste). BizDev keeps its own spacing. Name and phone/WhatsApp
+   stay large and clear; only padding, gaps and empty rows shrink. */
+.lead-list-compact { gap: 8px; }
+.lead-card.compact-card { padding: 10px 14px; gap: 6px; border-radius: 14px; }
+.compact-card .lead-card-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.compact-card .lead-badge-row { width: auto; gap: 8px; }
+.compact-card .lead-badge { padding: 2px 10px; font-size: 12px; }
+.compact-card .lead-name { font-size: 20px; line-height: 1.15; }
+.compact-card .lead-sub { font-size: 14px; -webkit-line-clamp: 1; }
+.compact-card .lead-facts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 1px 18px; margin: 0; }
+.compact-card .lead-facts div { display: flex; align-items: baseline; gap: 6px; }
+.compact-card .lead-facts dt { font-size: 12px; white-space: nowrap; }
+.compact-card .lead-facts dd { font-size: 14px; }
+.compact-card .lead-card-row { gap: 8px; }
+.compact-card .lead-expand { padding: 2px 0; font-size: 15px; }
+.compact-card .lead-pills { gap: 8px; }
+.compact-card .lead-pill { padding: 5px 14px; font-size: 14px; }
+.compact-card .lead-pill.big { padding: 7px 16px; }
+.compact-card .lead-card-actions { gap: 8px; }
+.compact-card .lead-card-foot { padding-top: 8px; gap: 8px; }
+.compact-card .lead-section { margin-top: 6px; font-size: 17px; }
+.vendor-compact .vendor-card-main { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; }
+.vendor-compact .vendor-price { font-size: 15px; }
+@media (max-width: 700px) { .compact-card .lead-name { font-size: 19px; } }
