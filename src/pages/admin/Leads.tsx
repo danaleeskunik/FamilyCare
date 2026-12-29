@@ -149,7 +149,7 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
   // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
   const [expanded, setExpanded] = useState(!!autoOpen)
   const cardRef = useRef<HTMLElement>(null)
-  useEffect(() => { if (autoOpen) { setExpanded(true); const t = setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); return () => clearTimeout(t) } }, [autoOpen])
+  useEffect(() => { if (autoOpen) { setExpanded(true); const timers = [100, 500, 1200].map((ms) => setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), ms)); return () => timers.forEach(clearTimeout) } }, [autoOpen])
   const [showFollow, setShowFollow] = useState(false)
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -468,11 +468,11 @@ export default function Leads() {
 
   const dueLeads = ofKind.filter((l) => l.followUpOn && l.status !== 'joined' && l.status !== 'not_relevant')
   useEffect(() => {
-    void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ id: l.id, name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })))
+    void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ id: l.id, name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })), ofKind.filter((l) => l.status === 'joined' || l.status === 'not_relevant').map((l) => ({ id: l.id, name: l.name })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(',')])
+  }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(','), ofKind.map((l) => `${l.id}${l.status}`).join(',')])
   const ownerRank = (l: Lead) => (isRoy && l.owner !== 'alon' ? 0 : 1)
-  const shown = [...ofKind].sort((a, b) => ownerRank(a) - ownerRank(b) || toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => (ownerFilter === 'all' || l.owner === ownerFilter) && (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const shown = [...ofKind].sort((a, b) => ownerRank(a) - ownerRank(b) || toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => l.id === openLeadId || ((ownerFilter === 'all' || l.owner === ownerFilter) && (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))))
 
   if (setupNeeded) {
     return (
