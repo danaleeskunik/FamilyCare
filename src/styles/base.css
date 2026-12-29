@@ -512,21 +512,29 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-history b { color: #084f4f; }
 @media (max-width: 700px) { .biz-families { flex-wrap: nowrap; overflow-x: auto; } .biz-family-chip { flex: none; } .biz-history { font-size: 17px; } }
 
-/* Roy cube (Alon 29.12.2026): exactly the status-badge size beside it, light green.
-   Transparent = not Roy's, light-green filled = Roy handles it. */
-.roy-cube { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none;
-  font-weight: 700; font-size: 13px; line-height: 1.25; border-radius: 999px; padding: 4px 12px;
-  border: 1.5px solid #8fd6a4; background: transparent; color: #2e7d4f; cursor: pointer; font-family: var(--font-ui); white-space: nowrap; }
-.roy-cube.on { background: #c9ecc9; border-color: #c9ecc9; color: #14532d; }
-.roy-cube:hover { border-color: #2e9e5b; }
-.roy-cube:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+/* מטפל assignment, variant A (Alon 29.12.2026): turquoise Family Care, so
+   green/orange/red stay for status + follow-up traffic light. Closed card is
+   clean for Alon (small "+ שייך"); turquoise chip only when Roy is involved. */
+.owner-chip { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none;
+  font-weight: 800; font-size: 14px; line-height: 1.25; border-radius: 999px; padding: 5px 14px; min-height: 32px;
+  border: 1.5px solid #b9dcd8; background: transparent; color: #52706b; cursor: pointer; font-family: var(--font-ui); white-space: nowrap; }
+.owner-chip.roy { background: var(--brand-action-strong); border-color: var(--brand-action-strong); color: #fff; }
+.owner-chip.both { background: #d9f2f0; border-color: var(--brand-action); color: #0a5f5b; }
+.owner-chip:hover { border-color: var(--brand-action); }
+.owner-chip:focus-visible, .owner-seg button:focus-visible, .owner-filter-chip:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .lead-badge-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
-.biz-card-head .roy-cube { margin-inline-start: auto; }
-.chip.roy-filter { border-color: #8fd6a4; color: #2e7d4f; }
-.chip.roy-filter.active { background: #c9ecc9; border-color: #c9ecc9; color: #14532d; }
-.biz-family-chip.roy-filter { border-color: #8fd6a4; color: #2e7d4f; background: #fff; }
-.biz-family-chip.roy-filter.active { background: #c9ecc9; border-color: #c9ecc9; color: #14532d; }
-.biz-family-chip.roy-filter.active b { background: #fff; color: #14532d; }
+.biz-card-head .owner-chip { margin-inline-start: auto; }
+.owner-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.owner-control-label { font-weight: 800; font-size: 16px; color: #173f3a; }
+.owner-seg { display: inline-flex; background: #eef4f3; border: 1.5px solid #cfe3de; border-radius: 999px; padding: 3px; gap: 2px; }
+.owner-seg button { border: 0; background: transparent; border-radius: 999px; padding: 8px 20px; min-height: 40px;
+  font: 700 16px var(--font-ui); color: #52706b; cursor: pointer; }
+.owner-seg button.active { background: var(--brand-action-strong); color: #fff; }
+.owner-filter { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.owner-filter-label { font-weight: 800; font-size: 16px; color: #173f3a; }
+.owner-filter-chip b { font-weight: 800; }
+.chip.owner-filter-chip.active, .biz-family-chip.owner-filter-chip.active { background: var(--brand-action-strong); border-color: var(--brand-action-strong); color: #fff; }
+.biz-family-chip.owner-filter-chip.active b { background: #12a5a0; color: #fff; }
 
 /* BizDev follow-up traffic light + timeline (Alon 29.12.2026): overdue red,
    today orange, future light green, no date grey. Follow-up line font = name font. */

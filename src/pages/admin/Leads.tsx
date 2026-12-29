@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { channelOf } from '../../lib/source'
 import { useStore } from '../../store/AppStore'
 import { useAuth } from '../../store/AuthStore'
-import RoyCube from '../../components/RoyCube'
+import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, ownerOf, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
 import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
@@ -48,7 +48,7 @@ function leadPayload(x: Extras, base: string, colsMissing: boolean, newMissing: 
   }
 }
 
-type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string; roy: boolean; extras: Extras }
+type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string; owner: Owner; extras: Extras }
 type Patch = Partial<{ status: Status; follow_up_on: string | null; lost_reason: string | null }>
 
 const STATUSES: { value: Status; label: string }[] = [
@@ -59,7 +59,7 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
 
-type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; lost_reason?: string | null; roy?: boolean | null } & Partial<Record<ExtraKey, string | null>>
+type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; lost_reason?: string | null; roy?: boolean | null; owner?: string | null } & Partial<Record<ExtraKey, string | null>>
 const fromRow = (r: Row): Lead => {
   // Extras may be packed as labelled lines in notes (before migration 0050 runs):
   // parse them back into fields and keep only the free conversation text in notes.
@@ -75,7 +75,7 @@ const fromRow = (r: Row): Lead => {
   return {
     id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: kept.join('\n').trim(),
     createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null,
-    heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '', roy: !!r.roy,
+    heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '', owner: ownerOf(r),
     extras,
   }
 }
@@ -134,10 +134,10 @@ const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
 const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
 
-function LeadCard({ lead, onUpdate, onToggleRoy, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
+function LeadCard({ lead, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
   lead: Lead; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
   onNotes: (id: string, text: string, x: Extras) => Promise<void>; onExtras: (id: string, x: Extras, baseNotes: string) => Promise<void>
-  onIdentity: (id: string, name: string, phone: string) => Promise<void>; onDelete: (id: string) => void; onToggleRoy: (id: string, roy: boolean) => void
+  onIdentity: (id: string, name: string, phone: string) => Promise<void>; onDelete: (id: string) => void; onSetOwner: (id: string, owner: Owner) => void
 }) {
   const [name, setName] = useState(lead.name)
   const [phone, setPhone] = useState(lead.phone ?? '')
@@ -196,7 +196,7 @@ function LeadCard({ lead, onUpdate, onToggleRoy, onOpenClient, onTransferStaff, 
         <strong className="lead-irrelevant-name">{lead.name}</strong>
         <span className="lead-irrelevant-reason">{lead.lostReason.trim() || 'בלי סיבה'}</span>
         {lead.phone && <a className="lead-irrelevant-phone" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Ltr>{lead.phone}</Ltr></a>}
-        <RoyCube on={lead.roy} name={lead.name} onToggle={() => onToggleRoy(lead.id, !lead.roy)} />
+        <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
         <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
       </article>
     )
@@ -206,7 +206,7 @@ function LeadCard({ lead, onUpdate, onToggleRoy, onOpenClient, onTransferStaff, 
       <div className="lead-card-head">
         <span className="lead-badge-row">
           <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
-          <RoyCube on={lead.roy} name={lead.name} onToggle={() => onToggleRoy(lead.id, !lead.roy)} />
+          <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
         </span>
         <strong className="lead-name">{lead.name}</strong>
         {sub && <span className="lead-sub">{sub}</span>}
@@ -233,6 +233,7 @@ function LeadCard({ lead, onUpdate, onToggleRoy, onOpenClient, onTransferStaff, 
       </div>
       {expanded && (
         <>
+          <OwnerControl owner={lead.owner} name={lead.name} onChange={(o) => onSetOwner(lead.id, o)} />
           <h3 className="lead-section">פרטים שכבר ידועים</h3>
           <div className="lead-known-grid">
             <label className="lead-known">שם ההורה
@@ -291,7 +292,7 @@ function LeadCard({ lead, onUpdate, onToggleRoy, onOpenClient, onTransferStaff, 
 
 export default function Leads() {
   const { openForm } = useStore()
-  const { role } = useAuth()
+  const { role, isRoy } = useAuth()
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [setupNeeded, setSetupNeeded] = useState(false)
@@ -299,7 +300,9 @@ export default function Leads() {
   const [newMissing, setNewMissing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | Status>('all')
-  const [onlyRoy, setOnlyRoy] = useState(false)
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all')
+  const [ownerMissing, setOwnerMissing] = useState(false)
+  const [royMissing, setRoyMissing] = useState(false)
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -326,6 +329,10 @@ export default function Leads() {
           if (probe.error) setColsMissing(true)
         }
         if (list.length > 0 ? !('term' in list[0]) : !!(await supabase.from('leads').select('term').limit(1)).error) setNewMissing(true)
+        // Owner assignment (0058) / old roy flag (0054) may not exist yet: the chip
+        // still shows, saving falls back to whichever column exists.
+        if (list.length > 0 ? !('owner' in list[0]) : !!(await supabase.from('leads').select('owner').limit(1)).error) setOwnerMissing(true)
+        if (list.length > 0 ? !('roy' in list[0]) : !!(await supabase.from('leads').select('roy').limit(1)).error) setRoyMissing(true)
       }
       setLoading(false)
     })()
@@ -416,12 +423,15 @@ export default function Leads() {
     else setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, name, phone: phone.trim() || null, updatedAt: new Date().toISOString() } : l)))
   }, [])
 
-  const toggleRoy = useCallback(async (id: string, roy: boolean) => {
+  const setOwner = useCallback(async (id: string, owner: Owner) => {
+    if (ownerMissing && royMissing) { setError('שיוך מטפל יעבוד אחרי עדכון מערכת קצר.'); return }
     const prev = leads
-    setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, roy } : l)))
-    const { error: e } = await supabase.from('leads').update({ roy }).eq('id', id)
-    if (e) { setLeads(prev); setError('לא הצלחנו לסמן את רועי. אפשר לנסות שוב.') }
-  }, [leads])
+    setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, owner } : l)))
+    // Keep the old roy flag in sync until everything reads owner (0058).
+    const payload = { ...(ownerMissing ? {} : { owner }), ...(royMissing ? {} : { roy: owner !== 'alon' }) }
+    const { error: e } = await supabase.from('leads').update(payload).eq('id', id)
+    if (e) { setLeads(prev); setError('לא הצלחנו לשייך מטפל. אפשר לנסות שוב.') }
+  }, [leads, ownerMissing, royMissing])
 
   const remove = useCallback(async (id: string) => {
     const prev = leads
@@ -456,7 +466,8 @@ export default function Leads() {
     void ensureFollowUpTodos('לקוח חדש', '/admin/leads', dueLeads.map((l) => ({ name: l.name, phone: l.phone, followUpOn: l.followUpOn as string, nextStep: l.extras.next_step })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(',')])
-  const shown = [...ofKind].sort((a, b) => toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => (!onlyRoy || l.roy) && (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const ownerRank = (l: Lead) => (isRoy && l.owner !== 'alon' ? 0 : 1)
+  const shown = [...ofKind].sort((a, b) => ownerRank(a) - ownerRank(b) || toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => (ownerFilter === 'all' || l.owner === ownerFilter) && (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
 
   if (setupNeeded) {
     return (
@@ -488,8 +499,8 @@ export default function Leads() {
             {STATUSES.map((s) => (
               <button key={s.value} type="button" className={`chip ${filter === s.value ? 'active' : ''}`} aria-pressed={filter === s.value} onClick={() => setFilter(s.value)}>{s.label} {counts[s.value] ?? 0}</button>
             ))}
-            <button type="button" className={`chip roy-filter ${onlyRoy ? 'active' : ''}`} aria-pressed={onlyRoy} onClick={() => setOnlyRoy(!onlyRoy)}>רק רועי {ofKind.filter((l) => l.roy).length}</button>
           </div>
+          <OwnerFilterChips value={ownerFilter} counts={ownerCounts(ofKind, (l) => l.owner)} onChange={setOwnerFilter} />
         </div>
       </div>
       {colsMissing && (
@@ -540,7 +551,7 @@ export default function Leads() {
         : <div className="lead-list">{shown.map((l, i) => (
             <Fragment key={l.id}>
               {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
-              <LeadCard key={l.id} lead={l} onUpdate={update} onToggleRoy={toggleRoy} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
+              <LeadCard key={l.id} lead={l} onUpdate={update} onSetOwner={setOwner} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
             </Fragment>
           ))}</div>}
       {channels.length > 0 && (

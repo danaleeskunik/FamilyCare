@@ -12,6 +12,8 @@ type Auth = {
   isOwner: boolean
   can: (section: string) => boolean
   fullName: string
+  /** Signed in as רועי פרידמן: his cards (רועי + שנינו) come first in leads/bizdev. */
+  isRoy: boolean
   loading: boolean
   /** Resolves to an error message, or null on success. */
   signIn: (email: string, password: string) => Promise<string | null>
@@ -104,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Auth>(() => ({
     session, role: profile?.role ?? null, sections: profile?.sections ?? [], isOwner: !!profile?.isOwner,
     can: (section: string) => profile?.role === 'admin' || (profile?.role === 'office' && profile.sections.includes(section)),
-    fullName: profile?.fullName ?? '', loading: !ready || profileLoading || (!!rawSession && (aal === null || loadedUid !== rawSession.user.id)), signIn, signOut, mfaPending, verifyMfa,
+    fullName: profile?.fullName ?? '', isRoy: /רועי/.test(profile?.fullName ?? ''), loading: !ready || profileLoading || (!!rawSession && (aal === null || loadedUid !== rawSession.user.id)), signIn, signOut, mfaPending, verifyMfa,
   }), [session, profile, ready, profileLoading, loadedUid, rawSession, aal, signIn, signOut, mfaPending, verifyMfa])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

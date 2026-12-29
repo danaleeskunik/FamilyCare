@@ -2,13 +2,14 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
-import RoyCube from '../../components/RoyCube'
+import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, ownerOf, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
+import { useAuth } from '../../store/AuthStore'
 import { dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 /** "שלחנו הודעה" is a stage packed in notes (no DB column / constraint change needed). */
 type EffStatus = Status | 'sent'
-type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; follow_up_at?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null; roy?: boolean | null }
+type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; follow_up_at?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null; roy?: boolean | null; owner?: string | null }
 
 /** Timeline event on a card (lead_activity, migration 0057). */
 type ActKind = 'email_sent' | 'reply_received' | 'we_replied' | 'scheduled' | 'call' | 'whatsapp' | 'note' | 'bounce'
@@ -87,7 +88,7 @@ const NOTE_LABELS: Record<string, string> = {
 type Fields = {
   name: string; phone: string; email: string; org_type: string; area: string
   contact_date: string; audience: string; notes: string; next_step: string
-  follow_up_on: string; follow_up_at: string; status: EffStatus; extras: Extras; roy: boolean
+  follow_up_on: string; follow_up_at: string; status: EffStatus; extras: Extras; owner: Owner
 }
 
 /** Split a row into editable fields: description text stays in notes, labelled
@@ -154,7 +155,7 @@ function fieldsOf(r: Row): Fields {
     follow_up_on: r.follow_up_on || followUpEmail,
     follow_up_at: r.follow_up_at ? toLocalInput(new Date(r.follow_up_at))
       : (r.follow_up_on || followUpEmail) ? `${r.follow_up_on || followUpEmail}T09:00` : '',
-    status, extras, roy: !!r.roy,
+    status, extras, owner: ownerOf(r),
   }
 }
 
@@ -267,6 +268,7 @@ function summaryOf(r: Row, f: Fields, acts: Activity[]): string {
 const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
 
 export default function BizDev() {
+  const { isRoy } = useAuth()
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [setupNeeded, setSetupNeeded] = useState(false)
@@ -278,14 +280,15 @@ export default function BizDev() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [family, setFamily] = useState<'all' | Family>('all')
-  const [onlyRoy, setOnlyRoy] = useState(false)
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all')
   const [royMissing, setRoyMissing] = useState(false)
+  const [ownerMissing, setOwnerMissing] = useState(false)
   const [activity, setActivity] = useState<Record<string, Activity[]>>({})
   const [activityMissing, setActivityMissing] = useState(false)
   const [followAtMissing, setFollowAtMissing] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', follow_up_at: '', status: 'new', extras: emptyExtras(), roy: false })
+  const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', follow_up_at: '', status: 'new', extras: emptyExtras(), owner: 'alon' })
   const [form, setForm] = useState<Fields>(blank)
 
   const load = useCallback(async () => {
@@ -296,12 +299,15 @@ export default function BizDev() {
       setRows(list)
       if (list.length > 0 && !('area' in list[0])) setSetupNeeded(true)
       if (list.length > 0 && !('roy' in list[0])) setRoyMissing(true)
+      if (list.length > 0 && !('owner' in list[0])) setOwnerMissing(true)
       if (list.length > 0 && !('follow_up_at' in list[0])) setFollowAtMissing(true)
       if (list.length === 0) {
         const probe = await supabase.from('leads').select('area').limit(1)
         if (probe.error) setSetupNeeded(true)
         const royProbe = await supabase.from('leads').select('roy').limit(1)
         if (royProbe.error) setRoyMissing(true)
+        const ownerProbe = await supabase.from('leads').select('owner').limit(1)
+        if (ownerProbe.error) setOwnerMissing(true)
         const followProbe = await supabase.from('leads').select('follow_up_at').limit(1)
         if (followProbe.error) setFollowAtMissing(true)
       }
@@ -326,7 +332,7 @@ export default function BizDev() {
       status: (f.status === 'sent' ? 'new' : f.status) as Status, kind: 'partner',
       follow_up_on: (f.follow_up_at || f.follow_up_on).slice(0, 10) || null,
       ...(followAtMissing ? {} : { follow_up_at: f.follow_up_at ? new Date(f.follow_up_at).toISOString() : null }),
-      notes: packNotes(packed, setupNeeded), ...(royMissing ? {} : { roy: f.roy }),
+      notes: packNotes(packed, setupNeeded), ...(ownerMissing ? {} : { owner: f.owner }), ...(royMissing ? {} : { roy: f.owner !== 'alon' }),
     }
     return setupNeeded ? base : {
       ...base, area: f.area.trim() || null, audience: f.audience.trim() || null,
@@ -352,7 +358,7 @@ export default function BizDev() {
     setRows((cur) => cur.map((r) => (r.id === id ? data as Row : r)))
     return true
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setupNeeded, royMissing, followAtMissing])
+  }, [setupNeeded, royMissing, ownerMissing, followAtMissing])
 
   const remove = async (id: string) => {
     const prev = rows
@@ -361,12 +367,13 @@ export default function BizDev() {
     if (e) { setRows(prev); setError('לא הצלחנו למחוק.') }
   }
 
-  const toggleRoy = async (id: string, roy: boolean) => {
-    if (royMissing) { setError('סימון רועי יעבוד אחרי עדכון מערכת קצר.'); return }
+  const setOwner = async (id: string, owner: Owner) => {
+    if (ownerMissing && royMissing) { setError('שיוך מטפל יעבוד אחרי עדכון מערכת קצר.'); return }
     const prev = rows
-    setRows((cur) => cur.map((r) => (r.id === id ? { ...r, roy } : r)))
-    const { error: e } = await supabase.from('leads').update({ roy }).eq('id', id)
-    if (e) { setRows(prev); setError('לא הצלחנו לסמן את רועי. אפשר לנסות שוב.') }
+    setRows((cur) => cur.map((r) => (r.id === id ? { ...r, owner, roy: owner !== 'alon' } : r)))
+    const payload = { ...(ownerMissing ? {} : { owner }), ...(royMissing ? {} : { roy: owner !== 'alon' }) }
+    const { error: e } = await supabase.from('leads').update(payload).eq('id', id)
+    if (e) { setRows(prev); setError('לא הצלחנו לשייך מטפל. אפשר לנסות שוב.') }
   }
 
   const addActivity = useCallback(async (leadId: string, a: Omit<Activity, 'id' | 'lead_id'>): Promise<boolean> => {
@@ -412,15 +419,17 @@ export default function BizDev() {
   }, [rows])
   const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(followOf(r), r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
   const famOf = (r: Row): Family => familyOf(r, fieldsOf(r))
-  const base = rows.filter((r) => (!onlyRoy || !!r.roy) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const base = rows.filter((r) => (ownerFilter === 'all' || ownerOf(r) === ownerFilter) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, filter, prio, q, onlyRoy])
+  }, [rows, filter, prio, q, ownerFilter])
   const trafficRankOf = (r: Row) => effOf(r) === 'not_relevant' ? 4 : TRAFFIC_RANK[trafficOf(fieldsOf(r))]
   const followKey = (r: Row) => { const f = fieldsOf(r); return f.follow_up_at || (f.follow_up_on ? `${f.follow_up_on}T09:00` : '9999') }
   // Sorted by follow-up date like משימות לטיפול: overdue -> today -> soon -> no date; not relevant last.
+  const ownerRankOf = (r: Row) => (isRoy && ownerOf(r) !== 'alon' ? 0 : 1)
   const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) =>
-    trafficRankOf(a) - trafficRankOf(b)
+    ownerRankOf(a) - ownerRankOf(b)
+    || trafficRankOf(a) - trafficRankOf(b)
     || followKey(a).localeCompare(followKey(b))
     || toneRank(a) - toneRank(b)
     || priorityScore(b) - priorityScore(a))
@@ -458,7 +467,10 @@ export default function BizDev() {
           {FAMILIES.filter((fm) => (famCounts[fm] ?? 0) > 0).map((fm) => (
             <button key={fm} type="button" className={`biz-family-chip ${family === fm ? 'active' : ''}`} aria-pressed={family === fm} onClick={() => { setFamily(fm); setOpenId(null) }}>{fm} <b>{famCounts[fm]}</b></button>
           ))}
-          <button type="button" className={`biz-family-chip roy-filter ${onlyRoy ? 'active' : ''}`} aria-pressed={onlyRoy} onClick={() => { setOnlyRoy(!onlyRoy); setOpenId(null) }}>רק רועי <b>{rows.filter((r) => r.roy).length}</b></button>
+        </div>
+        <div className="biz-families">
+          <OwnerFilterChips chipClass="biz-family-chip" value={ownerFilter} counts={ownerCounts(rows, ownerOf)}
+            onChange={(v) => { setOwnerFilter(v); setOpenId(null) }} />
         </div>
         {showMore && (
           <div className="lead-bar">
@@ -517,7 +529,7 @@ export default function BizDev() {
               return (
                 <Fragment key={r.id}>
                   {rank !== prev && <h3 className={`biz-family-head biz-traffic-head ${rank === 4 ? 'irrelevant' : trafficOf(fieldsOf(r))}`}>{head} <span>{shown.filter((x) => trafficRankOf(x) === rank).length}</span></h3>}
-                  <BizCard row={r} family={fm} acts={activity[r.id] ?? []} activityMissing={activityMissing} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onToggleRoy={toggleRoy} onAddActivity={addActivity} />
+                  <BizCard row={r} family={fm} acts={activity[r.id] ?? []} activityMissing={activityMissing} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onSetOwner={setOwner} onAddActivity={addActivity} />
                 </Fragment>
               )
             })}
@@ -536,6 +548,7 @@ function FieldGrid({ f, onChange, onBlurSave }: {
   const blur = () => onBlurSave?.()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} onBlur={blur}>
+      <OwnerControl owner={f.owner} name={f.name || 'הגורם'} onChange={(owner) => onChange({ ...f, owner })} />
       <div style={grid}>
         <label className="card-meta">שם ליד / גורם *
           <input className="input" placeholder="שם הליד או החברה" aria-label="שם ליד" value={f.name} onChange={set('name')} /></label>
@@ -580,13 +593,13 @@ function FieldGrid({ f, onChange, onBlurSave }: {
   )
 }
 
-function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, onDelete, onToggleRoy, onAddActivity }: {
+function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, onDelete, onSetOwner, onAddActivity }: {
   row: Row; family: Family; acts: Activity[]; activityMissing: boolean; open: boolean; onToggle: () => void
-  onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void; onToggleRoy: (id: string, roy: boolean) => void
+  onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void; onSetOwner: (id: string, owner: Owner) => void
   onAddActivity: (leadId: string, a: Omit<Activity, 'id' | 'lead_id'>) => Promise<boolean>
 }) {
   const [f, setF] = useState<Fields>(() => fieldsOf(row))
-  useEffect(() => { setF((cur) => (cur.roy === !!row.roy ? cur : { ...cur, roy: !!row.roy })) }, [row.roy])
+  useEffect(() => { const o = ownerOf(row); setF((cur) => (cur.owner === o ? cur : { ...cur, owner: o })) }, [row.owner, row.roy])
   const expanded = open
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
@@ -611,7 +624,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
         <strong className="lead-irrelevant-name">{f.name}</strong>
         <span className="lead-irrelevant-reason">{history}{reason.trim() ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
-        <RoyCube on={f.roy} name={f.name} onToggle={() => onToggleRoy(row.id, !f.roy)} />
+        <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
         <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
       </article>
     )
@@ -623,7 +636,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
         <span className="biz-family-tag">{family}</span>
         <strong className="lead-name">{f.name}</strong>
-        <RoyCube on={f.roy} name={f.name} onToggle={() => onToggleRoy(row.id, !f.roy)} />
+        <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
         <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
         {summary && <span className="biz-summary">{summary}</span>}
         <span className={`biz-follow-line ${traffic}`}>
