@@ -71,8 +71,8 @@ const TABLE: Record<FormKind, string> = { task: 'tasks', client: 'clients', vend
 const nul = (s: string) => (s.trim() ? s.trim() : null)
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const { role, session } = useAuth()
-  const enabled = role === 'admin'
+  const { role, session, sections } = useAuth()
+  const enabled = role === 'admin' || (role === 'office' && sections.some((s) => ['clients', 'staff', 'vendors'].includes(s)))
 
   const [data, setData] = useState(EMPTY)
   const [loading, setLoading] = useState(false)
@@ -254,7 +254,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // Sign-in account: link / unlink only when the email changed. The staff record is already saved, so a
     // failure here is reported but does not undo it.
     const email = s.email.trim().toLowerCase()
-    if (email !== (s.currentEmail ?? '').toLowerCase()) {
+    if (role !== 'admin' && email !== (s.currentEmail ?? '').toLowerCase()) notify('המלווה/ת נשמר/ה. חיבור חשבון כניסה נעשה רק על ידי מנהלים.')
+    else if (email !== (s.currentEmail ?? '').toLowerCase()) {
       const { error } = email
         ? await supabase.rpc('link_staff_account', { p_staff: sid, p_email: email })
         : await supabase.rpc('unlink_staff_account', { p_staff: sid })
@@ -268,7 +269,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     await refresh()
     return true
-  }, [fail, refresh, syncLinks, notify])
+  }, [fail, refresh, syncLinks, notify, role])
 
   const generateNow = useCallback(async () => {
     const { data: n, error } = await supabase.rpc('generate_tasks_from_slots')

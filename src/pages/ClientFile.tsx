@@ -6,6 +6,7 @@ import { Badge, Button, Callout, Card, Empty, Icon, Ltr, Progress, RowActions, m
 import { TextAreaField, SelectField, TextField } from '../components/Fields'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../store/AppStore'
+import { useAuth } from '../store/AuthStore'
 import { loadClientDetail, shortName, type ClientDetail } from '../lib/queries'
 import { DAY_NAMES, formatDM, parseISO } from '../lib/dates'
 import { TODAY } from '../data/model'
@@ -34,6 +35,7 @@ const ymShort = (iso: string) => `${iso.slice(5, 7)}.${iso.slice(2, 4)}`
 const hm = (mins: number) => `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`
 
 function Sidebar({ d, refetch, answers }: { d: ClientDetail; refetch: () => void; answers: Answers }) {
+  const { role } = useAuth()
   const c = d.client
   const a = age(c.birth_date)
   return (
@@ -57,7 +59,7 @@ function Sidebar({ d, refetch, answers }: { d: ClientDetail; refetch: () => void
         ))}
       </Card>
       <CompanionCard client={c} />
-      <ContactsEditor d={d} answers={answers} onChanged={refetch} renderAccess={(p) => <PortalAccess contact={p} onChanged={refetch} />} />
+      <ContactsEditor d={d} answers={answers} onChanged={refetch} renderAccess={role === 'admin' ? (p) => <PortalAccess contact={p} onChanged={refetch} /> : () => null} />
       <DocumentsCard d={d} onChanged={refetch} />
     </aside>
   )
@@ -396,6 +398,7 @@ export default function ClientFile() {
   const { id } = useParams()
   const answers = useIntake(id)
   const { openForm, clients } = useStore()
+  const { role } = useAuth()
   const [tab, setTab] = useState<TabKey>('med')
   const [d, setD] = useState<ClientDetail | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -457,8 +460,8 @@ export default function ClientFile() {
         actions={
           <>
             <span className="plan-pill">{trial ? 'תקופת היכרות' : `מסלול ${plan?.name ?? '—'}`}</span>
-            <Link className="btn on-navy sm" to={`/admin/clients/${c.id}/view-as`}><Icon name="eye" size={16} />תצוגה כלקוח</Link>
-            <Link className="btn on-navy sm" to={`/admin/clients/${c.id}/view-as?senior=1`}><Icon name="eye" size={16} />תצוגה כמקבל/ת שירות</Link>
+            {role === 'admin' && <Link className="btn on-navy sm" to={`/admin/clients/${c.id}/view-as`}><Icon name="eye" size={16} />תצוגה כלקוח</Link>}
+            {role === 'admin' && <Link className="btn on-navy sm" to={`/admin/clients/${c.id}/view-as?senior=1`}><Icon name="eye" size={16} />תצוגה כמקבל/ת שירות</Link>}
             <Button variant="on-navy" size="sm" icon="edit" onClick={() => openForm('client', { id: c.id })}>עריכת פרטים</Button>
             <Button variant="on-navy" size="sm" icon="message" onClick={() => setTab('msgs')}>הודעה למשפחה</Button>
             <Button variant="on-navy" size="sm" icon="document" disabled={exporting} onClick={() => void exportData()}>{exporting ? 'מכינה…' : 'ייצוא מידע'}</Button>

@@ -2,12 +2,13 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
+import RoyCube from '../../components/RoyCube'
 import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 /** "שלחנו הודעה" is a stage packed in notes (no DB column / constraint change needed). */
 type EffStatus = Status | 'sent'
-type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null }
+type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null; roy?: boolean | null }
 
 const STATUSES: { value: EffStatus; label: string }[] = [
   { value: 'new', label: 'חדש' }, { value: 'sent', label: 'שלחנו הודעה' },
@@ -78,7 +79,7 @@ const NOTE_LABELS: Record<string, string> = {
 type Fields = {
   name: string; phone: string; email: string; org_type: string; area: string
   contact_date: string; audience: string; notes: string; next_step: string
-  follow_up_on: string; status: EffStatus; extras: Extras
+  follow_up_on: string; status: EffStatus; extras: Extras; roy: boolean
 }
 
 /** Split a row into editable fields: description text stays in notes, labelled
@@ -142,7 +143,7 @@ function fieldsOf(r: Row): Fields {
     contact_date: r.contact_date ?? parsed.contact_date ?? '',
     audience: r.audience ?? parsed.audience ?? '',
     notes, next_step: r.next_step || parsed.next_step || (followUpEmail ? 'לשלוח מייל נוסף' : ''),
-    follow_up_on: r.follow_up_on || followUpEmail, status, extras,
+    follow_up_on: r.follow_up_on || followUpEmail, status, extras, roy: !!r.roy,
   }
 }
 
@@ -232,9 +233,11 @@ export default function BizDev() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [family, setFamily] = useState<'all' | Family>('all')
+  const [onlyRoy, setOnlyRoy] = useState(false)
+  const [royMissing, setRoyMissing] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', status: 'new', extras: emptyExtras() })
+  const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', status: 'new', extras: emptyExtras(), roy: false })
   const [form, setForm] = useState<Fields>(blank)
 
   const load = useCallback(async () => {
@@ -244,9 +247,12 @@ export default function BizDev() {
       const list = (data ?? []) as Row[]
       setRows(list)
       if (list.length > 0 && !('area' in list[0])) setSetupNeeded(true)
+      if (list.length > 0 && !('roy' in list[0])) setRoyMissing(true)
       if (list.length === 0) {
         const probe = await supabase.from('leads').select('area').limit(1)
         if (probe.error) setSetupNeeded(true)
+        const royProbe = await supabase.from('leads').select('roy').limit(1)
+        if (royProbe.error) setRoyMissing(true)
       }
     }
     setLoading(false)
@@ -258,7 +264,7 @@ export default function BizDev() {
     const base = {
       name: f.name.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
       status: (f.status === 'sent' ? 'new' : f.status) as Status, kind: 'partner', follow_up_on: f.follow_up_on || null,
-      notes: packNotes(packed, setupNeeded),
+      notes: packNotes(packed, setupNeeded), ...(royMissing ? {} : { roy: f.roy }),
     }
     return setupNeeded ? base : {
       ...base, area: f.area.trim() || null, audience: f.audience.trim() || null,
@@ -284,13 +290,21 @@ export default function BizDev() {
     setRows((cur) => cur.map((r) => (r.id === id ? data as Row : r)))
     return true
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setupNeeded])
+  }, [setupNeeded, royMissing])
 
   const remove = async (id: string) => {
     const prev = rows
     setRows((cur) => cur.filter((r) => r.id !== id))
     const { error: e } = await supabase.from('leads').delete().eq('id', id)
     if (e) { setRows(prev); setError('לא הצלחנו למחוק.') }
+  }
+
+  const toggleRoy = async (id: string, roy: boolean) => {
+    if (royMissing) { setError('סימון רועי יעבוד אחרי עדכון מערכת קצר.'); return }
+    const prev = rows
+    setRows((cur) => cur.map((r) => (r.id === id ? { ...r, roy } : r)))
+    const { error: e } = await supabase.from('leads').update({ roy }).eq('id', id)
+    if (e) { setRows(prev); setError('לא הצלחנו לסמן את רועי. אפשר לנסות שוב.') }
   }
 
   const [seeding, setSeeding] = useState(false)
@@ -328,10 +342,10 @@ export default function BizDev() {
   }, [rows])
   const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(followOf(r), r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
   const famOf = (r: Row): Family => familyOf(r, fieldsOf(r))
-  const base = rows.filter((r) => (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const base = rows.filter((r) => (!onlyRoy || !!r.roy) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase())))
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, filter, prio, q])
+  }, [rows, filter, prio, q, onlyRoy])
   const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) => FAMILIES.indexOf(famOf(a)) - FAMILIES.indexOf(famOf(b)) || toneRank(a) - toneRank(b) || dueRank(followOf(a), a.status) - dueRank(followOf(b), b.status) || (dueRank(followOf(a), a.status) < 2 ? followOf(a).localeCompare(followOf(b)) : priorityScore(b) - priorityScore(a)))
   return (
     <>
@@ -366,6 +380,7 @@ export default function BizDev() {
           {FAMILIES.filter((fm) => (famCounts[fm] ?? 0) > 0).map((fm) => (
             <button key={fm} type="button" className={`biz-family-chip ${family === fm ? 'active' : ''}`} aria-pressed={family === fm} onClick={() => { setFamily(fm); setOpenId(null) }}>{fm} <b>{famCounts[fm]}</b></button>
           ))}
+          <button type="button" className={`biz-family-chip roy-filter ${onlyRoy ? 'active' : ''}`} aria-pressed={onlyRoy} onClick={() => { setOnlyRoy(!onlyRoy); setOpenId(null) }}>רק רועי <b>{rows.filter((r) => r.roy).length}</b></button>
         </div>
         {showMore && (
           <div className="lead-bar">
@@ -422,7 +437,7 @@ export default function BizDev() {
               return (
                 <Fragment key={r.id}>
                   {fm !== prev && <h3 className="biz-family-head">{fm} <span>{shown.filter((x) => famOf(x) === fm).length}</span></h3>}
-                  <BizCard row={r} family={fm} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} />
+                  <BizCard row={r} family={fm} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onToggleRoy={toggleRoy} />
                 </Fragment>
               )
             })}
@@ -485,11 +500,12 @@ function FieldGrid({ f, onChange, onBlurSave }: {
   )
 }
 
-function BizCard({ row, family, open, onToggle, onSave, onDelete }: {
+function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }: {
   row: Row; family: Family; open: boolean; onToggle: () => void
-  onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void
+  onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void; onToggleRoy: (id: string, roy: boolean) => void
 }) {
   const [f, setF] = useState<Fields>(() => fieldsOf(row))
+  useEffect(() => { setF((cur) => (cur.roy === !!row.roy ? cur : { ...cur, roy: !!row.roy })) }, [row.roy])
   const expanded = open
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
@@ -512,6 +528,7 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete }: {
         <strong className="lead-irrelevant-name">{f.name}</strong>
         <span className="lead-irrelevant-reason">{history}{reason.trim() ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
+        <RoyCube on={f.roy} name={f.name} onToggle={() => onToggleRoy(row.id, !f.roy)} />
         <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
       </article>
     )
@@ -523,6 +540,7 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete }: {
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
         <span className="biz-family-tag">{family}</span>
         <strong className="lead-name">{f.name}</strong>
+        <RoyCube on={f.roy} name={f.name} onToggle={() => onToggleRoy(row.id, !f.roy)} />
         <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
         {f.notes && <span className="lead-sub">{f.notes}</span>}
         <span className="card-meta">{meta}</span>

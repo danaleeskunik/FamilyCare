@@ -7,7 +7,10 @@ export const SECTION_PATHS: Record<string, string> = {
 }
 
 /** Sections an admin can give to office staff today (each one needs matching database policies). */
-export const OFFICE_SECTIONS: { id: string; label: string }[] = [{ id: 'leads', label: 'לידים' }, { id: 'materials', label: 'שיווק' }]
+export const OFFICE_SECTIONS: { id: string; label: string }[] = [
+  { id: 'clients', label: 'לקוחות' }, { id: 'staff', label: 'מלווים' }, { id: 'vendors', label: 'ספקים' },
+  { id: 'todos', label: 'משימות לטיפול' }, { id: 'leads', label: 'לידים + פיתוח עסקי' }, { id: 'materials', label: 'שיווק' },
+]
 
 export const homeFor = (role: Role | null, sections: string[] = []) =>
   role === 'admin' ? '/admin'
