@@ -5,7 +5,8 @@ import { CheckGroup, SelectField, TextAreaField, TextField } from './Fields'
 import { useStore } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
 import { supabase } from '../lib/supabase'
-import { DEPENDENCY_LEVELS, ITEM_KINDS, ITEM_STATUSES, JOB_TITLES, STAFF_STATUS, TASK_STATUSES, TODAY } from '../data/model'
+import { DEPENDENCY_LEVELS, HOME_SUB_TRADES, ITEM_KINDS, ITEM_STATUSES, JOB_TITLES, STAFF_STATUS, TASK_STATUSES, TODAY, VENDOR_CATEGORIES, inferVendorCategory } from '../data/model'
+import { OwnerControl, type Owner } from './OwnerAssign'
 import { DAY_NAMES, addDays, formatDM, parseISO, toISO } from '../lib/dates'
 import IntakeFields from './IntakeFields'
 import { photoUrl } from '../lib/portal'
@@ -252,6 +253,10 @@ function VendorForm({ editId, initial }: { editId: string | null; initial?: { ve
     license: ymOf(initial?.vendor.license_expires_on ?? null), insurance: ymOf(initial?.vendor.insurance_expires_on ?? null),
     contactName: initial?.vendor.contact_name ?? '', phone: initial?.vendor.phone ?? '', email: initial?.vendor.email ?? '',
     website: initial?.vendor.website ?? '', since: initial?.vendor.relationship_started_on ?? '', notes: initial?.vendor.notes ?? '',
+    category: initial?.vendor.category ?? inferVendorCategory(initial?.vendor.trade ?? '').category,
+    subTrade: initial?.vendor.sub_trade ?? inferVendorCategory(initial?.vendor.trade ?? '').subTrade,
+    owner: (initial?.vendor.owner === 'roy' || initial?.vendor.owner === 'both' ? initial.vendor.owner : 'alon') as Owner,
+    recommended: !!(initial?.vendor as unknown as { recommended?: boolean } | undefined)?.recommended,
   })
   const [prices, setPrices] = useState<{ id?: string; label: string; amount: string }[]>(
     initial?.prices.length ? initial.prices.map((p) => ({ id: String(p.id), label: String(p.label), amount: String(p.amount) })) : [{ label: 'ביקור', amount: '' }],
@@ -290,6 +295,7 @@ function VendorForm({ editId, initial }: { editId: string | null; initial?: { ve
     const ok = await saveVendor(editId, {
       name, trade: v.trade.trim(), regionIds: v.regionIds, licenseExpiry: endOfMonth(v.license), insuranceExpiry: endOfMonth(v.insurance),
       contact: contactRow(), prices: items.map((p) => ({ id: p.id, label: p.label.trim(), amount: Number(p.amount) })),
+      category: v.category, subTrade: v.category === 'home' ? v.subTrade : '', owner: v.owner, recommended: v.recommended,
     })
     if (!ok) return
     notify(editId ? 'פרטי הספק עודכנו' : expired ? `${name} נוסף ומוקפא עד העלאת מסמך מעודכן` : `נוסף ספק: ${name}`)
@@ -300,6 +306,14 @@ function VendorForm({ editId, initial }: { editId: string | null; initial?: { ve
     <FormShell title={editId ? 'עריכת ספק' : 'ספק חדש'} onSubmit={submit} submitLabel={editId ? 'שמירה' : 'הוספת ספק'}>
       <div className="full"><TextField label="שם בעל המקצוע / העסק" value={v.name} onChange={(e) => set('name')(e.target.value)} error={err.name} /></div>
       <div className="full"><TextField label="תחום" value={v.trade} onChange={(e) => set('trade')(e.target.value)} error={err.trade} placeholder="למשל: אינסטלציה" /></div>
+      <SelectField label="קטגוריה" value={v.category} onChange={(val) => set('category')(val as typeof v.category)} options={VENDOR_CATEGORIES} />
+      {v.category === 'home'
+        ? <SelectField label="תת־מקצוע באחזקת הבית" value={v.subTrade || 'אחר'} onChange={set('subTrade')} options={HOME_SUB_TRADES.map((x) => ({ value: x, label: x }))} />
+        : <div />}
+      <div className="full row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+        <OwnerControl owner={v.owner} name={v.name || 'הספק'} onChange={set('owner')} />
+        <button type="button" className={`chip${v.recommended ? ' active' : ''}`} aria-pressed={v.recommended} onClick={() => set('recommended')(!v.recommended)}>★ מומלץ</button>
+      </div>
       <div className="full"><CheckGroup label="אזורי פעילות" options={regions.map((r) => ({ value: r.id, label: r.name }))} value={v.regionIds} onChange={set('regionIds')} error={err.regionIds} /></div>
       <TextField label="איש קשר" value={v.contactName} onChange={(e) => set('contactName')(e.target.value)} />
       <TextField label="טלפון" type="tel" inputMode="tel" dir="ltr" value={v.phone} onChange={(e) => set('phone')(e.target.value)} />

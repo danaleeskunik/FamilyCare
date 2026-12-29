@@ -30,10 +30,42 @@ export type Task = {
   location: string | null // where the meeting takes place; null = at home
 }
 
+export type VendorCategory = 'home' | 'lawyer' | 'social_worker' | 'senior_advisor' | 'family_office' | 'doctor' | 'insurance' | 'sheltered_housing' | 'other'
+export const VENDOR_CATEGORIES: { value: VendorCategory; label: string }[] = [
+  { value: 'home', label: 'אחזקת הבית' },
+  { value: 'lawyer', label: 'עו"ד' },
+  { value: 'social_worker', label: 'עו"ס' },
+  { value: 'senior_advisor', label: 'יועץ גיל שלישי' },
+  { value: 'family_office', label: 'Family Office' },
+  { value: 'doctor', label: 'רופאים / בריאות' },
+  { value: 'insurance', label: 'ביטוח / פנסיה' },
+  { value: 'sheltered_housing', label: 'דיור מוגן' },
+  { value: 'other', label: 'אחר' },
+]
+export const HOME_SUB_TRADES = ['אינסטלטור', 'מזגן', 'חשמלאי', 'מנעולן', 'שיפוצים', 'גינון', 'ניקיון', 'הדברה', 'צבעי', 'נגר', 'תריסים / חלונות', 'אחר']
+export const vendorCategoryLabel = (c: string) => VENDOR_CATEGORIES.find((x) => x.value === c)?.label ?? 'אחר'
+
+/** Category from the free-text trade, until migration 0059 fills vendors.category. */
+export function inferVendorCategory(trade: string): { category: VendorCategory; subTrade: string } {
+  const t = trade || ''
+  const sub = HOME_SUB_TRADES.find((x) => x !== 'אחר' && (t.includes(x) || (x === 'אינסטלטור' && /אינסטל|שרברב/.test(t)) || (x === 'מזגן' && /מיזוג/.test(t))))
+  if (sub) return { category: 'home', subTrade: sub }
+  if (/עו"ד|עורך דין|עורכת דין|משפט/.test(t)) return { category: 'lawyer', subTrade: '' }
+  if (/עו"ס|עובד.*סוציאל|עובדת סוציאלית|גרונטולוג/.test(t)) return { category: 'social_worker', subTrade: '' }
+  if (/גיל שלישי|יועץ.*מבוגר|ייעוץ.*זקנה/.test(t)) return { category: 'senior_advisor', subTrade: '' }
+  if (/family office|פמילי אופיס|ניהול הון|עושר/i.test(t)) return { category: 'family_office', subTrade: '' }
+  if (/רופא|גריאטר|בריאות|אחות|פיזיותרפ/.test(t)) return { category: 'doctor', subTrade: '' }
+  if (/ביטוח|פנסי/.test(t)) return { category: 'insurance', subTrade: '' }
+  if (/דיור מוגן|בית אבות/.test(t)) return { category: 'sheltered_housing', subTrade: '' }
+  if (/אחזק|תיקונ|בית/.test(t)) return { category: 'home', subTrade: 'אחר' }
+  return { category: 'other', subTrade: '' }
+}
+
 export type Vendor = {
   id: string; name: string; field: string; area: string; price: string
   lic: string; licBad: boolean; rating: string; status: [Tone, string]
   contactName: string; phone: string; email: string; website: string; since: string | null; notes: string
+  category: VendorCategory; subTrade: string; owner: 'alon' | 'roy' | 'both'; recommended: boolean
 }
 
 export type Client = {

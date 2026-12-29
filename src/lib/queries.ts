@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { supabase } from './supabase'
 import { DAY_NAMES, formatDM, parseISO } from './dates'
-import { PLAN_TONE, TODAY, type AdminUser, type OvertimeDecision, type PlanItem, type PricingSettings, type Client, type InvoiceRow, type Plan, type Region, type Slot, type Staff, type Task, type Tone, type Vendor } from '../data/model'
+import { PLAN_TONE, TODAY, inferVendorCategory, type AdminUser, type OvertimeDecision, type PlanItem, type PricingSettings, type Client, type InvoiceRow, type Plan, type Region, type Slot, type Staff, type Task, type Tone, type Vendor } from '../data/model'
 
 type Row = Record<string, any>
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null))
@@ -146,6 +146,12 @@ export async function loadAll(): Promise<Loaded> {
       status: frozen ? ['red', 'מוקפא'] : ['green', 'פעיל'],
       contactName: r.contact_name ?? '', phone: r.phone ?? '', email: r.email ?? '', website: r.website ?? '',
       since: (r.relationship_started_on as string | null) ?? null, notes: r.notes ?? '',
+      ...(() => { const inf = inferVendorCategory(r.trade ?? ''); return {
+        category: (r.category ?? inf.category) as Vendor['category'],
+        subTrade: r.sub_trade ?? inf.subTrade,
+        owner: (r.owner === 'roy' || r.owner === 'both' ? r.owner : 'alon') as Vendor['owner'],
+        recommended: !!r.recommended,
+      } })(),
     }
   })
 

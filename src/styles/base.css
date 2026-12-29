@@ -572,3 +572,9 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-event-body { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; background: #f9fafb; border: 1px solid var(--border-card); border-radius: 10px; padding: 12px 14px; font-size: 16px; line-height: 1.6; }
 .biz-event-form { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid var(--border-card); border-radius: 12px; padding: 14px; }
 @media (max-width: 700px) { .biz-follow-line { font-size: 22px; } }
+
+/* Vendors by category (Alon 29.12.2026) */
+.vendor-card-main { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
+  background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--font-ui); text-align: start; }
+.vendor-card-main:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+.vendor-price { font-weight: 800; color: #14663a; font-size: 17px; }

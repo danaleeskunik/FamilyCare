@@ -11,7 +11,7 @@ export type ClientInput = {
   name: string; birthDate: string; regionId: number; planId: string; trialEndsOn: string | null; companionId: string; orderer: string; ordererPhone: string
   phone: string; address: string; buildingCode: string; dependency: string; mobilityNotes: string; cognitiveNotes: string; cap: string; cardLast4: string
 }
-export type VendorInput = { name: string; trade: string; regionIds: number[]; licenseExpiry: string; insuranceExpiry: string; contact: Record<string, string | null>; prices: { id?: string; label: string; amount: number }[] }
+export type VendorInput = { name: string; trade: string; regionIds: number[]; licenseExpiry: string; insuranceExpiry: string; contact: Record<string, string | null>; prices: { id?: string; label: string; amount: number }[]; category?: string; subTrade?: string; owner?: string; recommended?: boolean }
 export type StaffInput = { status: string; name: string; jobTitle: string; gender: string; phone: string; languages: string; regionIds: number[]; email: string; currentEmail: string | null }
 
 export type ItemInput = { clientId: string; kind: string; title: string; eventDate: string; dueDate: string; assigneeId: string; vendorId: string; status: string; notes: string }
@@ -196,15 +196,21 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [fail, refresh])
 
   const saveVendor = useCallback(async (id: string | null, v: VendorInput) => {
-    const row = { name: v.name, trade: v.trade, license_expires_on: v.licenseExpiry, insurance_expires_on: v.insuranceExpiry, ...v.contact }
+    const base = { name: v.name, trade: v.trade, license_expires_on: v.licenseExpiry, insurance_expires_on: v.insuranceExpiry, ...v.contact }
+    // Category/owner/recommended columns arrive with migration 0059; until it
+    // runs, retry without them so saving a vendor never breaks.
+    const extra = { category: v.category ?? 'other', sub_trade: v.subTrade || null, owner: v.owner ?? 'alon', recommended: !!v.recommended }
+    const missingCol = (e: { code?: string; message?: string } | null) => !!e && (e.code === 'PGRST204' || e.code === '42703' || /category|sub_trade|owner|recommended/.test(e.message ?? ''))
     let vid = id
     if (id) {
-      const { error } = await supabase.from('vendors').update(row).eq('id', id)
+      let { error } = await supabase.from('vendors').update({ ...base, ...extra }).eq('id', id)
+      if (missingCol(error)) ({ error } = await supabase.from('vendors').update(base).eq('id', id))
       if (error) return fail('update vendor', error)
     } else {
-      const { data: created, error } = await supabase.from('vendors').insert(row).select('id').single()
-      if (error) return fail('create vendor', error)
-      vid = created.id
+      let r = await supabase.from('vendors').insert({ ...base, ...extra }).select('id').single()
+      if (missingCol(r.error)) r = await supabase.from('vendors').insert(base).select('id').single()
+      if (r.error) return fail('create vendor', r.error)
+      vid = r.data.id
     }
     const rollback = async (err: { message?: string }, what: string) => {
       if (!id && vid) await supabase.from('vendors').delete().eq('id', vid)
