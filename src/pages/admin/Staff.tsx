@@ -72,8 +72,10 @@ export default function Staff() {
                 <span className="lead-irrelevant-name">{s.name}</span>
                 <span className="lead-irrelevant-reason">{[s.role, s.areas].filter(Boolean).join(' · ')}</span>
                 {s.phone && <a className="lead-irrelevant-phone" href={`tel:${s.phone}`}>{s.phone}</a>}
-                <button type="button" className="lead-expand" onClick={() => void setStaffStatus(s.id, 'before_interview')}>החזרה</button>
-                <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setOpenId(expanded ? null : s.id)}>{expanded ? 'סגור ▴' : 'הרחב ▾'}</button>
+                <span className="lead-irrelevant-actions">
+                  <button type="button" className="lead-expand" onClick={() => void setStaffStatus(s.id, 'before_interview')}>החזרה</button>
+                  <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setOpenId(expanded ? null : s.id)}>{expanded ? 'סגור ▴' : 'הרחב ▾'}</button>
+                </span>
                 {expanded && <div style={{ flexBasis: '100%' }}>{detail(s)}</div>}
               </article>
             )

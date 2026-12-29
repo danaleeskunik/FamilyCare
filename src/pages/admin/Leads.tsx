@@ -199,8 +199,10 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
         <strong className="lead-irrelevant-name">{lead.name}</strong>
         <span className="lead-irrelevant-reason">{lead.lostReason.trim() || 'בלי סיבה'}</span>
         {lead.phone && <a className="lead-irrelevant-phone" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Ltr>{lead.phone}</Ltr></a>}
-        <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
-        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
+        <span className="lead-irrelevant-actions">
+          <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
+          <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
+        </span>
       </article>
     )
   }

@@ -463,11 +463,11 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-legend-dot.before { background: #d9f2e0; border: 2px solid #8fd6a4; }
 .lead-legend-dot.after { background: #eef7f0; border: 3px solid #0b6e3f; }
 .lead-legend-dot.irrelevant { background: #fff1f0; border: 2px solid #d92d20; }
-.lead-irrelevant-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-radius: 10px; min-height: 0; }
+.lead-irrelevant-row { display: flex; flex-direction: row; width: 100%; box-sizing: border-box; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-radius: 10px; min-height: 0; }
 .lead-irrelevant-name { font-size: 15px; font-weight: 700; color: #7a271a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .lead-irrelevant-row .lead-badge, .lead-irrelevant-row .lead-expand { flex: none; }
-.lead-irrelevant-row .lead-badge { min-width: 96px; text-align: center; margin-inline-end: 12px; }
-.lead-irrelevant-row .lead-expand:first-of-type { margin-inline-start: auto; }
+.lead-irrelevant-row .lead-badge { width: 118px; flex: none; text-align: center; box-sizing: border-box; }
+.lead-irrelevant-actions { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .lead-irrelevant-reason { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b42318; font-size: 14px; }
 .lead-irrelevant-phone { color: #7a271a; font-size: 13px; text-decoration: none; white-space: nowrap; direction: ltr; unicode-bidi: embed; }
 /* Narrow-row actions are real buttons, not stuck text (Alon 29.12 22:26) */

@@ -632,8 +632,10 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
         <strong className="lead-irrelevant-name">{f.name}</strong>
         <span className="lead-irrelevant-reason">{ok && f.extras.vendor ? `הוכנס כספק ✓ · ${f.extras.vendor}` : history}{reason.trim() && !ok ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
-        <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
-        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
+        <span className="lead-irrelevant-actions">
+          <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
+          <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
+        </span>
       </article>
     )
   }
