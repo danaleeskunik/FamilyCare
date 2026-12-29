@@ -116,7 +116,7 @@ export async function loadAll(): Promise<Loaded> {
     const trial = r.trial_ends_on && r.trial_ends_on >= TODAY
     const orderer = ((r.family_contacts ?? []) as Row[]).find((f) => f.is_orderer)?.full_name ?? '—'
     return {
-      id: r.id, name: r.full_name, age: ageOn(r.birth_date, TODAY), area: one<Row>(r.regions)?.name ?? '',
+      id: r.id, name: r.full_name, age: ageOn(r.birth_date, TODAY), area: (r.residence as string) || one<Row>(r.regions)?.name || '',
       plan: trial ? ['orange', 'תקופת היכרות'] : [PLAN_TONE[plan?.id] ?? 'neutral', plan?.name ?? '—'],
       used: `${usage.get(r.id) ?? 0} / ${plan?.monthly_sessions ?? 0}`,
       companion: one<Row>(r.staff_members)?.full_name ? shortName(one<Row>(r.staff_members)!.full_name) : null,
@@ -163,7 +163,7 @@ export async function loadAll(): Promise<Loaded> {
     : r.job_title === 'social_worker' ? 'עובדת סוציאלית' : r.gender === 'f' ? 'סטודנטית' : 'סטודנט'
   const staff: Staff[] = staffR.map((r) => ({
     id: r.id, name: r.full_name, role: roleLabel(r), photo: r.photo_path ?? null,
-    areas: ((r.staff_regions ?? []) as Row[]).map((x) => one<Row>(x.regions)?.name).filter(Boolean).join(' · '),
+    areas: (r.work_area as string) || ((r.staff_regions ?? []) as Row[]).map((x) => one<Row>(x.regions)?.name).filter(Boolean).join(' · '),
     langs: ((r.languages ?? []) as string[]).join(', '),
     regulars: ((r.clients ?? []) as Row[]).map((c) => c.full_name).join(' · ') || '—',
     hours: fmtHours(hoursByStaff.get(r.id) ?? 0),
@@ -242,13 +242,13 @@ export async function loadClientDetail(id: string): Promise<ClientDetail | null>
 // ---- Prefill for edit forms ----
 export async function fetchClientForEdit(id: string) {
   const [c, o, b] = await Promise.all([
-    supabase.from('clients').select('*').eq('id', id).maybeSingle(),
+    supabase.from('clients').select('*, regions(name)').eq('id', id).maybeSingle(),
     supabase.from('family_contacts').select('id, full_name, phone').eq('client_id', id).eq('is_orderer', true).maybeSingle(),
     Promise.resolve(supabase.from('client_billing').select('*').eq('client_id', id).maybeSingle()).then((r) => optional(r, 'client_billing')),
   ])
   const err = c.error ?? o.error ?? b.error
   if (err) throw err
-  return c.data ? { client: { ...(c.data as Row), ...((b.data as Row | null) ?? {}) } as Row, orderer: o.data as Row | null } : null
+  return c.data ? { client: { ...(c.data as Row), residence: (c.data as Row).residence ?? one<Row>((c.data as Row).regions)?.name ?? '', ...((b.data as Row | null) ?? {}) } as Row, orderer: o.data as Row | null } : null
 }
 
 export async function fetchVendorForEdit(id: string) {
@@ -268,11 +268,11 @@ export async function fetchStaffForEdit(id: string) {
   if (withEmail.error) withEmail = await supabase.from('staff_members').select('*').eq('id', id).maybeSingle()
   const [s, r] = await Promise.all([
     Promise.resolve(withEmail),
-    supabase.from('staff_regions').select('region_id').eq('staff_id', id),
+    supabase.from('staff_regions').select('region_id, regions(name)').eq('staff_id', id),
   ])
   const err = s.error ?? r.error
   if (err) throw err
-  return s.data ? { staff: s.data as Row, regionIds: (r.data ?? []).map((x: Row) => x.region_id as number) } : null
+  return s.data ? { staff: s.data as Row, regionIds: (r.data ?? []).map((x: Row) => x.region_id as number), regionNames: (r.data ?? []).map((x: Row) => one<Row>(x.regions)?.name as string).filter(Boolean) } : null
 }
 
 // ---- Monthly staff report (used by the admin page and by the companion's own page) ----
