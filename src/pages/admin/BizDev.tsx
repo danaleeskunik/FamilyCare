@@ -3,12 +3,20 @@ import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../compone
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
 import RoyCube from '../../components/RoyCube'
-import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
+import { dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
 /** "שלחנו הודעה" is a stage packed in notes (no DB column / constraint change needed). */
 type EffStatus = Status | 'sent'
-type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null; roy?: boolean | null }
+type Row = { id: string; name: string; phone: string | null; email?: string | null; status: Status; notes: string; created_at: string; updated_at: string; kind?: string; follow_up_on?: string | null; follow_up_at?: string | null; area?: string | null; audience?: string | null; next_step?: string | null; contact_date?: string | null; org_type?: string | null; roy?: boolean | null }
+
+/** Timeline event on a card (lead_activity, migration 0057). */
+type ActKind = 'email_sent' | 'reply_received' | 'we_replied' | 'scheduled' | 'call' | 'whatsapp' | 'note' | 'bounce'
+type Activity = { id: string; lead_id: string; kind: ActKind; happened_at: string; title?: string | null; body?: string | null; to_email?: string | null; from_email?: string | null; scheduled_for?: string | null }
+const ACT_LABEL: Record<ActKind, string> = {
+  email_sent: 'נשלח מייל', reply_received: 'התקבלה תשובה', we_replied: 'ענינו',
+  scheduled: 'נקבע להמשך', call: 'שיחה', whatsapp: 'WhatsApp', note: 'הערה', bounce: 'המייל חזר ולא נמסר',
+}
 
 const STATUSES: { value: EffStatus; label: string }[] = [
   { value: 'new', label: 'חדש' }, { value: 'sent', label: 'שלחנו הודעה' },
@@ -79,7 +87,7 @@ const NOTE_LABELS: Record<string, string> = {
 type Fields = {
   name: string; phone: string; email: string; org_type: string; area: string
   contact_date: string; audience: string; notes: string; next_step: string
-  follow_up_on: string; status: EffStatus; extras: Extras; roy: boolean
+  follow_up_on: string; follow_up_at: string; status: EffStatus; extras: Extras; roy: boolean
 }
 
 /** Split a row into editable fields: description text stays in notes, labelled
@@ -143,7 +151,10 @@ function fieldsOf(r: Row): Fields {
     contact_date: r.contact_date ?? parsed.contact_date ?? '',
     audience: r.audience ?? parsed.audience ?? '',
     notes, next_step: r.next_step || parsed.next_step || (followUpEmail ? 'לשלוח מייל נוסף' : ''),
-    follow_up_on: r.follow_up_on || followUpEmail, status, extras, roy: !!r.roy,
+    follow_up_on: r.follow_up_on || followUpEmail,
+    follow_up_at: r.follow_up_at ? toLocalInput(new Date(r.follow_up_at))
+      : (r.follow_up_on || followUpEmail) ? `${r.follow_up_on || followUpEmail}T09:00` : '',
+    status, extras, roy: !!r.roy,
   }
 }
 
@@ -195,6 +206,27 @@ const addDays = (isoDay: string, n: number) => {
   d.setDate(d.getDate() + n)
   return d.toISOString().slice(0, 10)
 }
+/** Date -> value for <input type="datetime-local"> in local (Israel) time. */
+const toLocalInput = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+/** Weekday + date + time, Alon's format. Input: datetime-local value or ISO. */
+const fmtWhen = (v: string) => {
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return v
+  return `${d.toLocaleDateString('he-IL', { weekday: 'long' })} ${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' })}, שעה ${d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+}
+/** Traffic light of the follow-up task (Alon 29.12.2026):
+ *  overdue = red, today = orange, future = light green, no date = grey. */
+type Traffic = 'overdue' | 'today' | 'future' | 'none'
+const trafficOf = (f: Fields): Traffic => {
+  if (f.status === 'not_relevant' || f.status === 'joined') return 'none'
+  const day = (f.follow_up_at || f.follow_up_on).slice(0, 10)
+  if (!day) return 'none'
+  const t = today()
+  return day < t ? 'overdue' : day === t ? 'today' : 'future'
+}
+const TRAFFIC_RANK: Record<Traffic, number> = { overdue: 0, today: 1, future: 2, none: 3 }
+const TRAFFIC_HEAD: Record<Traffic, string> = { overdue: 'באיחור', today: 'היום', future: 'קרוב', none: 'בלי תאריך המשך' }
 const bounced = (raw: string) => /חזר|לא נמסר|bounce|domain not found/i.test(raw)
 const replied = (raw: string) => /ענתה|ענה|השיב|השיבה|התקבלה תשובה/.test(raw)
 /** מה נעשה עד כה — one line on the collapsed card, only from the record itself. */
@@ -219,6 +251,19 @@ function historyOf(r: Row, f: Fields): string {
   if (f.extras.result.trim() && f.status !== 'not_relevant') parts.push(`תוצאה: ${f.extras.result.trim()}`)
   return parts.join(' · ')
 }
+/** One-glance summary: reply yes/no, we replied yes/no, scheduled yes/no.
+ *  From the timeline when it exists, else from the record's own text. */
+function summaryOf(r: Row, f: Fields, acts: Activity[]): string {
+  const raw = r.notes ?? ''
+  const lastSent = [...acts].reverse().find((a) => a.kind === 'email_sent')
+  const reply = [...acts].reverse().find((a) => a.kind === 'reply_received' && (!lastSent || a.happened_at >= lastSent.happened_at))
+  const weReplied = reply ? acts.some((a) => a.kind === 'we_replied' && a.happened_at >= reply.happened_at) : acts.some((a) => a.kind === 'we_replied')
+  const scheduled = acts.some((a) => a.kind === 'scheduled' && (!a.scheduled_for || a.scheduled_for >= new Date().toISOString()))
+    || f.status === 'scheduled' || !!(f.follow_up_at || f.follow_up_on)
+  const hasReply = !!reply || replied(raw)
+  if (!lastSent && f.status !== 'sent' && !hasReply && acts.length === 0) return ''
+  return `תשובה: ${hasReply ? 'כן' : 'עדיין לא'} · ענינו: ${weReplied ? 'כן' : 'עדיין לא'} · נקבע להמשך: ${scheduled ? 'כן' : 'לא'}`
+}
 const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
 
 export default function BizDev() {
@@ -235,9 +280,12 @@ export default function BizDev() {
   const [family, setFamily] = useState<'all' | Family>('all')
   const [onlyRoy, setOnlyRoy] = useState(false)
   const [royMissing, setRoyMissing] = useState(false)
+  const [activity, setActivity] = useState<Record<string, Activity[]>>({})
+  const [activityMissing, setActivityMissing] = useState(false)
+  const [followAtMissing, setFollowAtMissing] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', status: 'new', extras: emptyExtras(), roy: false })
+  const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', follow_up_at: '', status: 'new', extras: emptyExtras(), roy: false })
   const [form, setForm] = useState<Fields>(blank)
 
   const load = useCallback(async () => {
@@ -248,12 +296,24 @@ export default function BizDev() {
       setRows(list)
       if (list.length > 0 && !('area' in list[0])) setSetupNeeded(true)
       if (list.length > 0 && !('roy' in list[0])) setRoyMissing(true)
+      if (list.length > 0 && !('follow_up_at' in list[0])) setFollowAtMissing(true)
       if (list.length === 0) {
         const probe = await supabase.from('leads').select('area').limit(1)
         if (probe.error) setSetupNeeded(true)
         const royProbe = await supabase.from('leads').select('roy').limit(1)
         if (royProbe.error) setRoyMissing(true)
+        const followProbe = await supabase.from('leads').select('follow_up_at').limit(1)
+        if (followProbe.error) setFollowAtMissing(true)
       }
+    }
+    // Timeline (0057). Before the migration runs this errors gently: cards keep
+    // working from the record text, only the full timeline waits.
+    const act = await supabase.from('lead_activity').select('*').order('happened_at', { ascending: true })
+    if (act.error) setActivityMissing(true)
+    else {
+      const map: Record<string, Activity[]> = {}
+      for (const a of (act.data ?? []) as Activity[]) (map[a.lead_id] ??= []).push(a)
+      setActivity(map)
     }
     setLoading(false)
   }, [])
@@ -263,7 +323,9 @@ export default function BizDev() {
     const packed: Fields = { ...f, extras: { ...f.extras, stage: f.status === 'sent' ? 'sent' : '' } }
     const base = {
       name: f.name.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null,
-      status: (f.status === 'sent' ? 'new' : f.status) as Status, kind: 'partner', follow_up_on: f.follow_up_on || null,
+      status: (f.status === 'sent' ? 'new' : f.status) as Status, kind: 'partner',
+      follow_up_on: (f.follow_up_at || f.follow_up_on).slice(0, 10) || null,
+      ...(followAtMissing ? {} : { follow_up_at: f.follow_up_at ? new Date(f.follow_up_at).toISOString() : null }),
       notes: packNotes(packed, setupNeeded), ...(royMissing ? {} : { roy: f.roy }),
     }
     return setupNeeded ? base : {
@@ -290,7 +352,7 @@ export default function BizDev() {
     setRows((cur) => cur.map((r) => (r.id === id ? data as Row : r)))
     return true
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setupNeeded, royMissing])
+  }, [setupNeeded, royMissing, followAtMissing])
 
   const remove = async (id: string) => {
     const prev = rows
@@ -306,6 +368,14 @@ export default function BizDev() {
     const { error: e } = await supabase.from('leads').update({ roy }).eq('id', id)
     if (e) { setRows(prev); setError('לא הצלחנו לסמן את רועי. אפשר לנסות שוב.') }
   }
+
+  const addActivity = useCallback(async (leadId: string, a: Omit<Activity, 'id' | 'lead_id'>): Promise<boolean> => {
+    if (activityMissing) { setError('ציר הזמן יופעל אחרי עדכון מערכת קצר.'); return false }
+    const { data, error: e } = await supabase.from('lead_activity').insert({ lead_id: leadId, ...a }).select('*').single()
+    if (e || !data) { setError('לא הצלחנו לרשום את האירוע. אפשר לנסות שוב.'); return false }
+    setActivity((cur) => ({ ...cur, [leadId]: [...(cur[leadId] ?? []), data as Activity].sort((x, y) => x.happened_at.localeCompare(y.happened_at)) }))
+    return true
+  }, [activityMissing])
 
   const [seeding, setSeeding] = useState(false)
   const [seedMsg, setSeedMsg] = useState<string | null>(null)
@@ -346,7 +416,14 @@ export default function BizDev() {
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, prio, q, onlyRoy])
-  const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) => FAMILIES.indexOf(famOf(a)) - FAMILIES.indexOf(famOf(b)) || toneRank(a) - toneRank(b) || dueRank(followOf(a), a.status) - dueRank(followOf(b), b.status) || (dueRank(followOf(a), a.status) < 2 ? followOf(a).localeCompare(followOf(b)) : priorityScore(b) - priorityScore(a)))
+  const trafficRankOf = (r: Row) => effOf(r) === 'not_relevant' ? 4 : TRAFFIC_RANK[trafficOf(fieldsOf(r))]
+  const followKey = (r: Row) => { const f = fieldsOf(r); return f.follow_up_at || (f.follow_up_on ? `${f.follow_up_on}T09:00` : '9999') }
+  // Sorted by follow-up date like משימות לטיפול: overdue -> today -> soon -> no date; not relevant last.
+  const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) =>
+    trafficRankOf(a) - trafficRankOf(b)
+    || followKey(a).localeCompare(followKey(b))
+    || toneRank(a) - toneRank(b)
+    || priorityScore(b) - priorityScore(a))
   return (
     <>
       <div className="leads-head">
@@ -361,6 +438,7 @@ export default function BizDev() {
           <span className="lead-legend-item"><span className="lead-legend-dot before" />ירוק בהיר · לפני שיחה / ליצור קשר</span>
           <span className="lead-legend-item"><span className="lead-legend-dot after" />ירוק כהה · אחרי שיחה</span>
           <span className="lead-legend-item"><span className="lead-legend-dot irrelevant" />אדום · לא רלוונטי, למטה</span>
+          <span className="lead-legend-item">רמזור המשך טיפול: <span className="biz-traffic-dot overdue" />באיחור <span className="biz-traffic-dot today" />היום <span className="biz-traffic-dot future" />קרוב <span className="biz-traffic-dot none" />בלי תאריך</span>
           <span className="biz-more-inline">
             {seedMsg && <span className="card-meta" role="status">{seedMsg}</span>}
             <button type="button" className="lead-expand" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>עוד אפשרויות {showMore ? '▴' : '▾'}</button>
@@ -433,11 +511,13 @@ export default function BizDev() {
           <div className="lead-list">
             {shown.map((r, i) => {
               const fm = famOf(r)
-              const prev = i > 0 ? famOf(shown[i - 1]) : null
+              const rank = trafficRankOf(r)
+              const prev = i > 0 ? trafficRankOf(shown[i - 1]) : null
+              const head = rank === 4 ? 'לא רלוונטי' : TRAFFIC_HEAD[trafficOf(fieldsOf(r))]
               return (
                 <Fragment key={r.id}>
-                  {fm !== prev && <h3 className="biz-family-head">{fm} <span>{shown.filter((x) => famOf(x) === fm).length}</span></h3>}
-                  <BizCard row={r} family={fm} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onToggleRoy={toggleRoy} />
+                  {rank !== prev && <h3 className={`biz-family-head biz-traffic-head ${rank === 4 ? 'irrelevant' : trafficOf(fieldsOf(r))}`}>{head} <span>{shown.filter((x) => trafficRankOf(x) === rank).length}</span></h3>}
+                  <BizCard row={r} family={fm} acts={activity[r.id] ?? []} activityMissing={activityMissing} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onToggleRoy={toggleRoy} onAddActivity={addActivity} />
                 </Fragment>
               )
             })}
@@ -493,16 +573,17 @@ function FieldGrid({ f, onChange, onBlurSave }: {
           <input className="input" placeholder="איך הסתיימה השיחה" aria-label="תוצאה" value={f.extras.result} onChange={setExtra('result')} /></label>
         <label className="card-meta">מה הצעד הבא
           <input className="input" placeholder="מה הצעד הבא ומתי" aria-label="צעד הבא" value={f.next_step} onChange={set('next_step')} /></label>
-        <label className="card-meta">תאריך מעקב
-          <input className="input" type="date" dir="ltr" aria-label="תאריך מעקב" style={dueState(f.follow_up_on, f.status === 'sent' ? 'new' : f.status) ? dueInputStyle : undefined} value={f.follow_up_on} onChange={set('follow_up_on')} /></label>
+        <label className="card-meta">תאריך ושעה להמשך טיפול
+          <input className={`input biz-follow-input ${trafficOf(f)}`} type="datetime-local" dir="ltr" aria-label="תאריך ושעה להמשך טיפול" value={f.follow_up_at} onChange={(e) => onChange({ ...f, follow_up_at: e.target.value, follow_up_on: e.target.value.slice(0, 10) })} /></label>
       </div>
     </div>
   )
 }
 
-function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }: {
-  row: Row; family: Family; open: boolean; onToggle: () => void
+function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, onDelete, onToggleRoy, onAddActivity }: {
+  row: Row; family: Family; acts: Activity[]; activityMissing: boolean; open: boolean; onToggle: () => void
   onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void; onToggleRoy: (id: string, roy: boolean) => void
+  onAddActivity: (leadId: string, a: Omit<Activity, 'id' | 'lead_id'>) => Promise<boolean>
 }) {
   const [f, setF] = useState<Fields>(() => fieldsOf(row))
   useEffect(() => { setF((cur) => (cur.roy === !!row.roy ? cur : { ...cur, roy: !!row.roy })) }, [row.roy])
@@ -519,6 +600,8 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }:
 
   const due = dueState(f.follow_up_on, f.status === 'sent' ? 'new' : f.status)
   const tone = toneOf(f.status, !!due)
+  const traffic = trafficOf(f)
+  const summary = summaryOf(row, f, acts)
   const reason = f.extras.result || f.extras.objection
   const history = historyOf(row, f)
   if (f.status === 'not_relevant' && !expanded) {
@@ -533,7 +616,7 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }:
       </article>
     )
   }
-  const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`, f.next_step && `צעד הבא: ${f.next_step}`, f.follow_up_on && !due && `מעקב: ${fmtDate(f.follow_up_on)}`].filter(Boolean).join(' · ')
+  const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`].filter(Boolean).join(' · ')
   return (
     <article className={`lead lead-card ${f.status} tone-${tone}`}>
       <div className="lead-card-head biz-card-head">
@@ -542,12 +625,18 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }:
         <strong className="lead-name">{f.name}</strong>
         <RoyCube on={f.roy} name={f.name} onToggle={() => onToggleRoy(row.id, !f.roy)} />
         <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
+        {summary && <span className="biz-summary">{summary}</span>}
+        <span className={`biz-follow-line ${traffic}`}>
+          <span className={`biz-traffic-dot ${traffic}`} aria-hidden="true" />
+          {f.follow_up_at || f.follow_up_on
+            ? <>המשך טיפול: {fmtWhen(f.follow_up_at || `${f.follow_up_on}T09:00`)}{f.next_step ? ` · ${f.next_step}` : ''}{traffic === 'overdue' ? ' · באיחור' : traffic === 'today' ? ' · היום' : ''}</>
+            : <>המשך טיפול: לא נקבע תאריך{f.next_step ? ` · ${f.next_step}` : ''}</>}
+        </span>
         {f.notes && <span className="lead-sub">{f.notes}</span>}
         <span className="card-meta">{meta}</span>
       </div>
       <div className="lead-card-row">
         <button type="button" className="lead-expand" aria-expanded={open} onClick={onToggle}>{open ? 'סגור ▴' : 'הרחב ועריכה ▾'}</button>
-        {due && <span style={duePillStyle}>{dueLabel(due)}{f.follow_up_on ? ` · ${fmtDate(f.follow_up_on)}` : ''}</span>}
         <span className="lead-pills">
           {f.phone && <a className="lead-pill" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
           {wa && <a className="lead-pill wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -565,6 +654,22 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }:
       )}
       {open && (
         <>
+          <Timeline row={row} f={f} acts={acts} activityMissing={activityMissing}
+            onAdd={async (a) => {
+              const ok = await onAddActivity(row.id, a)
+              if (!ok) return false
+              // Keep the card in sync with what just happened.
+              if (a.kind === 'email_sent') {
+                const day = addDays(a.happened_at.slice(0, 10), 7)
+                const next = { ...f, status: 'sent' as EffStatus, follow_up_at: `${day}T09:00`, follow_up_on: day, next_step: f.next_step || 'לשלוח מייל נוסף' }
+                setF(next); await save(next)
+              } else if (a.kind === 'scheduled' && a.scheduled_for) {
+                const local = toLocalInput(new Date(a.scheduled_for))
+                const next = { ...f, follow_up_at: local, follow_up_on: local.slice(0, 10), next_step: a.title || f.next_step }
+                setF(next); await save(next)
+              }
+              return true
+            }} />
           <FieldGrid f={f} onChange={(next) => { setF(next); setState('idle') }} onBlurSave={() => void save()} />
           <div className="lead-card-foot">
             <Button size="sm" onClick={() => void save()}>שמירת עריכה</Button>
@@ -583,5 +688,106 @@ function BizCard({ row, family, open, onToggle, onSave, onDelete, onToggleRoy }:
         </>
       )}
     </article>
+  )
+}
+
+/** Timeline on the open card: what we sent, reply yes/no, we replied, what's next. */
+function Timeline({ row, f, acts, activityMissing, onAdd }: {
+  row: Row; f: Fields; acts: Activity[]; activityMissing: boolean
+  onAdd: (a: Omit<Activity, 'id' | 'lead_id'>) => Promise<boolean>
+}) {
+  const [openBody, setOpenBody] = useState<string | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [kind, setKind] = useState<ActKind>('email_sent')
+  const [when, setWhen] = useState(() => toLocalInput(new Date()))
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [addr, setAddr] = useState('')
+  const [schedFor, setSchedFor] = useState('')
+  const [busy, setBusy] = useState(false)
+  const sent = sentInfo(row.notes ?? '')
+  const derived: Activity[] = acts.length === 0 && sent
+    ? [{ id: 'derived-sent', lead_id: row.id, kind: bounced(row.notes ?? '') ? 'bounce' : 'email_sent', happened_at: `${sent.day}T${sent.time || '09:00'}:00`, title: null, body: null, to_email: f.email || null }]
+    : []
+  const events = [...derived, ...acts]
+  const hasReply = acts.some((a) => a.kind === 'reply_received') || replied(row.notes ?? '')
+  const weReplied = acts.some((a) => a.kind === 'we_replied')
+  const submit = async () => {
+    setBusy(true)
+    const ok = await onAdd({
+      kind, happened_at: new Date(when).toISOString(),
+      title: title.trim() || null, body: body.trim() || null,
+      to_email: kind === 'email_sent' || kind === 'we_replied' ? (addr.trim() || f.email || null) : null,
+      from_email: kind === 'reply_received' ? (addr.trim() || f.email || null) : null,
+      scheduled_for: kind === 'scheduled' && schedFor ? new Date(schedFor).toISOString() : null,
+    })
+    setBusy(false)
+    if (ok) { setShowForm(false); setTitle(''); setBody(''); setAddr(''); setSchedFor('') }
+  }
+  return (
+    <section className="biz-timeline" aria-label="ציר זמן">
+      <h4 className="biz-timeline-head">ציר זמן</h4>
+      {events.length === 0 && <p className="card-meta">עדיין לא נרשם כאן כלום. כשנשלח מייל או מתקבלת תשובה, זה יופיע כאן.</p>}
+      <ol className="biz-timeline-list">
+        {events.map((a) => (
+          <li key={a.id} className={`biz-event ${a.kind}`}>
+            <span className="biz-event-label">{ACT_LABEL[a.kind]}</span>
+            <span className="biz-event-when">{fmtWhen(a.happened_at)}</span>
+            {a.to_email && <span className="card-meta">אל: <Ltr>{a.to_email}</Ltr></span>}
+            {a.from_email && <span className="card-meta">מאת: <Ltr>{a.from_email}</Ltr></span>}
+            {a.title && <span className="biz-event-title">{a.kind === 'scheduled' && a.scheduled_for ? `${a.title} · ${fmtWhen(a.scheduled_for)}` : a.title}</span>}
+            {a.body && (
+              <>
+                <button type="button" className="lead-expand" aria-expanded={openBody === a.id} onClick={() => setOpenBody(openBody === a.id ? null : a.id)}>
+                  {a.kind === 'email_sent' ? 'פתח את המייל שנשלח' : a.kind === 'reply_received' ? 'פתח את התשובה' : 'פתח'} {openBody === a.id ? '▴' : '▾'}
+                </button>
+                {openBody === a.id && <div className="biz-event-body">{a.body}</div>}
+              </>
+            )}
+          </li>
+        ))}
+        {events.length > 0 && !hasReply && f.status === 'sent' && (
+          <li className="biz-event waiting"><span className="biz-event-label">תשובה</span><span className="biz-event-when">עדיין לא התקבלה, ממתינים</span></li>
+        )}
+        {hasReply && !weReplied && (
+          <li className="biz-event waiting">
+            <span className="biz-event-label">ענינו?</span><span className="biz-event-when">עדיין לא</span>
+            {!activityMissing && <button type="button" className="lead-expand" disabled={busy} onClick={() => { setBusy(true); void onAdd({ kind: 'we_replied', happened_at: new Date().toISOString(), title: null, body: null }).then(() => setBusy(false)) }}>סמן שענינו</button>}
+          </li>
+        )}
+      </ol>
+      {activityMissing
+        ? <p className="card-meta">ציר הזמן המלא והוספת אירועים יופעלו אחרי עדכון מערכת קצר. בינתיים הכרטיס עובד כרגיל.</p>
+        : showForm ? (
+          <div className="biz-event-form">
+            <div style={grid}>
+              <label className="card-meta">מה קרה
+                <select className="input" aria-label="סוג אירוע" value={kind} onChange={(e) => setKind(e.target.value as ActKind)}>
+                  {(Object.keys(ACT_LABEL) as ActKind[]).map((k) => <option key={k} value={k}>{ACT_LABEL[k]}</option>)}
+                </select></label>
+              <label className="card-meta">מתי
+                <input className="input" type="datetime-local" dir="ltr" aria-label="מתי קרה" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+              {(kind === 'email_sent' || kind === 'reply_received' || kind === 'we_replied') && (
+                <label className="card-meta">{kind === 'reply_received' ? 'מאת (מייל)' : 'אל (מייל)'}
+                  <input className="input" dir="ltr" inputMode="email" aria-label="כתובת מייל" placeholder={f.email} value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
+              )}
+              {kind === 'scheduled' && (
+                <label className="card-meta">נקבע למתי
+                  <input className="input" type="datetime-local" dir="ltr" aria-label="נקבע למתי" value={schedFor} onChange={(e) => setSchedFor(e.target.value)} /></label>
+              )}
+              <label className="card-meta">{kind === 'scheduled' ? 'מה נקבע' : 'נושא / כותרת'}
+                <input className="input" aria-label="כותרת האירוע" placeholder={kind === 'scheduled' ? 'למשל: שיחה, פגישה, מייל נוסף' : 'נושא המייל'} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+            </div>
+            <label className="card-meta">תוכן מלא (גוף המייל / התשובה / מה נאמר)
+              <textarea className="lead-free" rows={4} aria-label="תוכן האירוע" value={body} onChange={(e) => setBody(e.target.value)} /></label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Button size="sm" disabled={busy} onClick={() => void submit()}>רישום האירוע</Button>
+              <Button size="sm" variant="secondary" onClick={() => setShowForm(false)}>ביטול</Button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="lead-expand" onClick={() => setShowForm(true)}>＋ הוסף אירוע (מייל / תשובה / שיחה / קביעה)</button>
+        )}
+    </section>
   )
 }
