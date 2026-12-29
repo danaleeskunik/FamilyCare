@@ -524,7 +524,7 @@ export default function BizDev() {
       {loading ? <p className="muted" role="status">טוענת…</p>
         : shown.length === 0 ? <Empty text="אין גורמים שמתאימים לחיפוש או לסינון. גורם חדש מוסיפים בכפתור למעלה." />
         : (
-          <div className="lead-list">
+          <div className="lead-list lead-list-compact">
             {shown.map((r, i) => {
               const fm = famOf(r)
               const rank = trafficRankOf(r)
@@ -636,22 +636,17 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   }
   const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`].filter(Boolean).join(' · ')
   return (
-    <article className={`lead lead-card ${f.status} tone-${tone}`}>
+    <article className={`lead lead-card compact-card biz-compact ${f.status} tone-${tone}`}>
       <div className="lead-card-head biz-card-head">
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
-        <span className="biz-family-tag">{family}</span>
         <strong className="lead-name">{f.name}</strong>
         <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
-        <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
-        {summary && <span className="biz-summary">{summary}</span>}
         <span className={`biz-follow-line ${traffic}`}>
           <span className={`biz-traffic-dot ${traffic}`} aria-hidden="true" />
           {f.follow_up_at || f.follow_up_on
             ? <>המשך טיפול: {fmtWhen(f.follow_up_at || `${f.follow_up_on}T09:00`)}{f.next_step ? ` · ${f.next_step}` : ''}{traffic === 'overdue' ? ' · באיחור' : traffic === 'today' ? ' · היום' : ''}</>
             : <>המשך טיפול: לא נקבע תאריך{f.next_step ? ` · ${f.next_step}` : ''}</>}
         </span>
-        {f.notes && <span className="lead-sub">{f.notes}</span>}
-        <span className="card-meta">{meta}</span>
       </div>
       <div className="lead-card-row">
         <button type="button" className="lead-expand" aria-expanded={open} onClick={onToggle}>{open ? 'סגור ▴' : 'הרחב ועריכה ▾'}</button>
@@ -659,19 +654,23 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
           {f.phone && <a className="lead-pill" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
           {wa && <a className="lead-pill wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
           {f.email && <a className="lead-pill" href={`mailto:${f.email}`}><Ltr>{f.email}</Ltr></a>}
-          {f.extras.website && <a className="lead-pill" href={f.extras.website.startsWith('http') ? f.extras.website : `https://${f.extras.website}`} target="_blank" rel="noreferrer">אתר</a>}
+          {open && f.extras.website && <a className="lead-pill" href={f.extras.website.startsWith('http') ? f.extras.website : `https://${f.extras.website}`} target="_blank" rel="noreferrer">אתר</a>}
         </span>
       </div>
-      {!open && (f.extras.need || f.extras.objection || f.extras.result || f.extras.send_material) && (
-        <div className="card-meta">{[
-          f.extras.need && `שיתוף פעולה: ${f.extras.need}`,
-          f.extras.objection && `חסם: ${f.extras.objection}`,
-          f.extras.send_material && `חומר: ${f.extras.send_material}`,
-          f.extras.result && `תוצאה: ${f.extras.result}`,
-        ].filter(Boolean).join(' · ')}</div>
-      )}
       {open && (
         <>
+          <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
+          {summary && <span className="biz-summary">{summary}</span>}
+          <span className="card-meta">{[family, meta].filter(Boolean).join(' · ')}</span>
+          {f.notes && <span className="lead-sub">{f.notes}</span>}
+          {(f.extras.need || f.extras.objection || f.extras.result || f.extras.send_material) && (
+            <div className="card-meta">{[
+              f.extras.need && `שיתוף פעולה: ${f.extras.need}`,
+              f.extras.objection && `חסם: ${f.extras.objection}`,
+              f.extras.send_material && `חומר: ${f.extras.send_material}`,
+              f.extras.result && `תוצאה: ${f.extras.result}`,
+            ].filter(Boolean).join(' · ')}</div>
+          )}
           <Timeline row={row} f={f} acts={acts} activityMissing={activityMissing}
             onAdd={async (a) => {
               const ok = await onAddActivity(row.id, a)
