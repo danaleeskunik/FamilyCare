@@ -642,8 +642,9 @@ export function DeleteHost() {
   const [busy, setBusy] = useState(false)
   const [pw, setPw] = useState('')
   const [pwError, setPwError] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const pendingId = pendingDelete?.id
-  useEffect(() => { setPw(''); setPwError('') }, [pendingId])
+  useEffect(() => { setPw(''); setPwError(''); setShowPw(false) }, [pendingId])
   if (!pendingDelete) return null
 
   // Deleting a client needs the owner's approval: only the owner can do it, and only after re-entering the password.
@@ -682,8 +683,11 @@ export function DeleteHost() {
       <p style={{ font: '500 15px/1.5 var(--font-ui)', marginBottom: 8 }}>למחוק את {pendingDelete.name}?</p>
       <p className="muted" style={{ lineHeight: 1.55 }}>{pendingDelete.warning}</p>
       {needsOwner && (
-        <div style={{ marginTop: 14 }}>
-          <TextField label="לאישור, הקלידי את הסיסמה שלך" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} error={pwError} />
+        <div style={{ marginTop: 14, position: 'relative' }}>
+          <TextField label="לאישור, הקלידי את הסיסמה שלך" type={showPw ? 'text' : 'password'} autoComplete="current-password" dir="ltr" style={{ paddingInlineEnd: 48 }} value={pw} onChange={(e) => setPw(e.target.value)} error={pwError} />
+          <button type="button" className="icon-btn" aria-label={showPw ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'} title={showPw ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'} aria-pressed={showPw} onClick={() => setShowPw((v) => !v)} style={{ position: 'absolute', insetInlineEnd: 6, bottom: pwError ? 28 : 4, width: 36, height: 36, display: 'grid', placeItems: 'center', background: 'transparent', border: 0, cursor: 'pointer', opacity: showPw ? 1 : 0.55 }}>
+            <Icon name="eye" size={20} />
+          </button>
         </div>
       )}
     </Modal>
