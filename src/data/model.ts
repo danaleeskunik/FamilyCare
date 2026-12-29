@@ -70,7 +70,7 @@ export type Vendor = {
 
 export type Client = {
   id: string; name: string; age: number; area: string; plan: [Tone, string]
-  used: string; companion: string | null; companionId: string | null; orderer: string; next: string; region: string
+  used: string; companion: string | null; companionId: string | null; orderer: string; next: string; region: string; phone: string
 }
 
 export type StaffStatus = 'before_interview' | 'suitable' | 'unsuitable'
@@ -84,7 +84,7 @@ export type Staff = {
   regulars: string; hours: string; avail: [Tone, string]
   status: StaffStatus
   photo: string | null // path in the staff-photos bucket
-  regionNames: string[]; email: string | null // email = the login linked to this companion, if any
+  regionNames: string[]; email: string | null; phone: string // email = the login linked to this companion, if any
 }
 
 /** A recurring visit a client asked for (e.g. every Tuesday 09:30-11:30, "doctor + errands"). */

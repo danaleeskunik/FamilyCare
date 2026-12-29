@@ -624,3 +624,20 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-compact .biz-history { font-size: 16px; }
 .biz-compact .biz-summary { font-size: 15px; }
 @media (max-width: 700px) { .biz-compact .biz-follow-line { font-size: 19px; } }
+
+/* Todos / Staff / Clients compact like Leads (Alon 29.12 22:17, designer):
+   turquoise Family Care frame, status badge, name 20px, one facts line,
+   pale WhatsApp, full detail only when expanded. */
+.entity-compact { border: 2px solid #bfe3e0; background: #f7fcfb; }
+.entity-compact .lead-badge { background: #d9f0ee; color: #0b6e63; }
+.entity-compact .lead-badge.green { background: #d3f8df; color: #027a48; }
+.entity-compact .lead-badge.red { background: #d92d20; color: #fff; }
+.entity-compact .lead-badge.orange { background: #fef0c7; color: #93370d; }
+.entity-compact .lead-badge.neutral { background: #eaecf0; color: #475467; }
+.entity-compact .lead-badge.blue { background: #e0eaff; color: #175cd3; }
+.entity-list { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
+.entity-detail { border-top: 1px solid var(--border-card); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.entity-detail .lead-facts { flex-basis: auto; }
+.todo-compact.done { opacity: .65; }
+.todo-compact .todo-title-done { text-decoration: line-through; }
+.todo-check { width: 22px; height: 22px; flex: none; accent-color: #0b6e63; }

@@ -121,7 +121,7 @@ export async function loadAll(): Promise<Loaded> {
       used: `${usage.get(r.id) ?? 0} / ${plan?.monthly_sessions ?? 0}`,
       companion: one<Row>(r.staff_members)?.full_name ? shortName(one<Row>(r.staff_members)!.full_name) : null,
       companionId: r.regular_companion_id ?? null, region: one<Row>(r.regions)?.name ?? '',
-      orderer, next: nextVisit(tasks, r.id),
+      orderer, next: nextVisit(tasks, r.id), phone: r.phone ?? '',
     }
   })
 
@@ -169,7 +169,7 @@ export async function loadAll(): Promise<Loaded> {
     hours: fmtHours(hoursByStaff.get(r.id) ?? 0),
     avail: inVisit.has(r.id) ? ['green', 'בביקור'] : availByStaff.get(r.id) ? ['neutral', availByStaff.get(r.id)!] : ['green', 'זמין/ה'],
     regionNames: ((r.staff_regions ?? []) as Row[]).map((x) => one<Row>(x.regions)?.name as string).filter(Boolean),
-    email: one<Row>(r.profiles)?.email ?? null,
+    email: one<Row>(r.profiles)?.email ?? null, phone: r.phone ?? '',
     status: (r.status ?? 'suitable') as Staff['status'],
   }))
 

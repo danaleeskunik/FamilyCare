@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Callout, Card, CardHead, Empty, Ltr, RowActions } from '../../components/ui'
+import { Button, Callout, Card, CardHead, Empty, Ltr, RowActions } from '../../components/ui'
 import { TextAreaField, TextField } from '../../components/Fields'
+import { CompactCard } from '../../components/CompactCard'
 import { supabase } from '../../lib/supabase'
 import { useStore } from '../../store/AppStore'
 import { TODAY } from '../../data/model'
@@ -22,6 +23,7 @@ export default function Todos() {
   const [editing, setEditing] = useState<typeof blank | null>(null)
   const [err, setErr] = useState('')
   const [removing, setRemoving] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('admin_todos').select('*').order('due_on', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true })
@@ -98,25 +100,32 @@ export default function Todos() {
   const byDate = (a: Todo, b: Todo) => rank(a) - rank(b) || (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31')
   const open = items.filter((t) => !t.done).sort(byDate)
   const done = items.filter((t) => t.done).sort(byDate)
-  const due = (t: Todo) => {
-    if (!t.dueOn) return null
-    const late = !t.done && t.dueOn < TODAY
-    return <Badge tone={late ? 'red' : t.dueOn === TODAY ? 'orange' : 'neutral'}>{late ? 'באיחור · ' : ''}{t.dueOn === TODAY ? 'היום' : formatDM(parseISO(t.dueOn))}</Badge>
+  const traffic = (t: Todo) => (!t.dueOn ? 'none' : t.dueOn < TODAY ? 'overdue' : t.dueOn === TODAY ? 'today' : 'future')
+  const dueLabel = (t: Todo) => (!t.dueOn ? 'בלי תאריך' : t.dueOn < TODAY && !t.done ? `באיחור · ${formatDM(parseISO(t.dueOn))}` : t.dueOn === TODAY ? 'היום' : formatDM(parseISO(t.dueOn)))
+  const phoneOf = (t: Todo) => t.details.match(/0\d[\d-]{7,}\d/)?.[0] ?? null
+  const row = (t: Todo) => {
+    const expanded = openId === t.id
+    return (
+      <CompactCard key={t.id} badge={<><span className={`biz-traffic-dot ${traffic(t)}`} /> {dueLabel(t)}</>}
+        badgeClass={traffic(t) === 'overdue' && !t.done ? 'red' : traffic(t) === 'today' ? 'orange' : traffic(t) === 'future' ? 'green' : 'neutral'}
+        name={<span className="row" style={{ gap: 8 }}><input type="checkbox" className="todo-check" checked={t.done} onChange={() => void toggle(t)} aria-label={`סימון ״${t.title}״ כבוצע`} /><span className={t.done ? 'todo-title-done' : undefined}>{t.link && !t.done ? <Link to={t.link} style={{ color: 'inherit' }}>{t.title}</Link> : t.title}</span></span>}
+        phone={phoneOf(t)} expanded={expanded} onToggle={() => setOpenId(expanded ? null : t.id)}
+        toneClass={`todo-compact${t.done ? ' done' : ''}`}
+        actions={t.link && !t.done ? <Link className="btn secondary sm" to={t.link}>פתיחה</Link> : undefined}>
+        <div className="entity-detail">
+          {t.details && <p className="card-meta" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.details}</p>}
+          <div className="lead-card-row">
+            {t.link && !t.done && <Link className="btn secondary sm" to={t.link}>פתיחה</Link>}
+            <span style={{ marginInlineStart: 'auto' }}>
+              {removing === t.id
+                ? <span className="lead-confirm"><Button size="sm" variant="danger" onClick={() => void remove(t.id)}>מחיקה</Button><Button size="sm" variant="quiet" onClick={() => setRemoving(null)}>ביטול</Button></span>
+                : <RowActions what={`המשימה ${t.title}`} onEdit={() => { setErr(''); setEditing({ id: t.id, title: t.title, details: t.details, dueOn: t.dueOn ?? '' }) }} onDelete={() => setRemoving(t.id)} />}
+            </span>
+          </div>
+        </div>
+      </CompactCard>
+    )
   }
-  const row = (t: Todo) => (
-    <div key={t.id} className="row" style={{ gap: 12, alignItems: 'flex-start', padding: '12px 18px', borderTop: '1px solid var(--border-card)' }}>
-      <input type="checkbox" checked={t.done} onChange={() => void toggle(t)} aria-label={`סימון ״${t.title}״ כבוצע`} style={{ width: 22, height: 22, marginTop: 2 }} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none', color: t.done ? 'var(--ink-2)' : undefined }}>{t.link && !t.done ? <Link to={t.link} style={{ color: 'inherit' }}>{t.title}</Link> : t.title} {due(t)}</div>
-        {t.details && <p className="card-meta" style={{ marginTop: 4, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.details}</p>}
-        {t.link && !t.done && <Link className="btn secondary sm" style={{ marginTop: 8 }} to={t.link}>פתיחה</Link>}
-      </div>
-      {removing === t.id
-        ? <span className="lead-confirm"><Button size="sm" variant="danger" onClick={() => void remove(t.id)}>מחיקה</Button><Button size="sm" variant="quiet" onClick={() => setRemoving(null)}>ביטול</Button></span>
-        : <RowActions what={`המשימה ${t.title}`} onEdit={() => { setErr(''); setEditing({ id: t.id, title: t.title, details: t.details, dueOn: t.dueOn ?? '' }) }} onDelete={() => setRemoving(t.id)} />}
-    </div>
-  )
-
   return (
     <>
       <Card flush>
@@ -137,12 +146,12 @@ export default function Todos() {
         )}
         {loading ? <p className="muted" role="status" style={{ padding: 18 }}>טוענת…</p>
           : open.length === 0 ? <div style={{ padding: 18 }}><Empty text="אין משימות פתוחות. אפשר להוסיף את הראשונה." /></div>
-          : open.map(row)}
+          : <div className="entity-list">{open.map(row)}</div>}
       </Card>
       {done.length > 0 && (
         <Card flush>
           <CardHead title="הושלמו"><span className="card-meta">{done.length}</span></CardHead>
-          {done.map(row)}
+          <div className="entity-list">{done.map(row)}</div>
         </Card>
       )}
     </>

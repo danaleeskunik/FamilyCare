@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import StaffAvatar from '../../components/StaffAvatar'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Card, CardHead, Ltr, RowActions, StatCard } from '../../components/ui'
+import { Button, Card, CardHead, Ltr, RowActions, StatCard } from '../../components/ui'
+import { CompactCard } from '../../components/CompactCard'
 import { useStore } from '../../store/AppStore'
 import { supabase } from '../../lib/supabase'
 import { PLAN_RATES, usePrices } from '../../data/pricing'
@@ -43,6 +44,7 @@ export default function Clients() {
   const usage = clients.map((c) => c.used.split('/').map((x) => parseFloat(x))).filter(([u, t]) => t > 0 && !Number.isNaN(u))
   const quota = usage.length ? Math.round((usage.reduce((a, [u, t]) => a + u / t, 0) / usage.length) * 100) : null
   const [q, setQ] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
   const rows = clients.filter((c) => [c.name, c.area, c.plan[1]].some((s) => s.includes(q.trim())))
 
   return (
@@ -59,28 +61,28 @@ export default function Clients() {
           <Link className="btn secondary sm" to="/admin/questionnaire">מילוי שאלון</Link>
           <Button size="sm" icon="plus" onClick={() => openForm('client')}>לקוח/ה חדש/ה</Button>
         </CardHead>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>לקוח/ה</th><th>גיל</th><th>אזור</th><th>מסלול</th><th>מפגשים</th><th>מלווה קבוע/ה</th><th>מזמין/ת השירות</th><th>הביקור הבא</th><th><span className="sr-only">פעולות</span></th></tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.id}>
-                  <td className="name"><Link to={`/admin/clients/${c.id}`}>{c.name}</Link></td>
-                  <td className="num">{c.age}</td>
-                  <td>{c.area}</td>
-                  <td><Badge tone={c.plan[0]}>{c.plan[1]}</Badge></td>
-                  <td><Ltr>{c.used}</Ltr></td>
-                  <td>{c.companion ? <CompanionCell id={c.companionId} name={c.companion} /> : <span style={{ color: 'var(--danger)', fontWeight: 500 }}>אין מלווה קבועה</span>}</td>
-                  <td>{c.orderer}</td>
-                  <td>{c.next}</td>
-                  <td><RowActions what={`הלקוח/ה ${c.name}`} onEdit={() => openForm('client', { id: c.id })} onDelete={() => askDelete('client', c.id)} /></td>
-                </tr>
-              ))}
-              {rows.length === 0 && <tr><td colSpan={9} className="muted">לא נמצאו לקוחות. אפשר לנסות שם אחר או להוסיף לקוח/ה חדש/ה.</td></tr>}
-            </tbody>
-          </table>
+        <div className="entity-list">
+          {rows.map((c) => {
+            const expanded = openId === c.id
+            return (
+              <CompactCard key={c.id} badge={c.plan[1]} badgeClass={c.plan[0]}
+                name={<Link to={`/admin/clients/${c.id}`}>{c.name}</Link>}
+                sub={[c.age ? `גיל ${c.age}` : '', c.area].filter(Boolean).join(' · ')}
+                facts={[['מלווה קבוע/ה', c.companion ? <CompanionCell id={c.companionId} name={c.companion} /> : <span style={{ color: 'var(--danger)', fontWeight: 600 }}>אין מלווה קבועה</span>], ['מפגשים', <Ltr>{c.used}</Ltr>], ['הביקור הבא', c.next]]}
+                phone={c.phone} expanded={expanded} onToggle={() => setOpenId(expanded ? null : c.id)}>
+                <div className="entity-detail">
+                  <dl className="lead-facts">
+                    {[['גיל', c.age || ''], ['מקום מגורים', c.area], ['מסלול', c.plan[1]], ['מפגשים', c.used], ['מלווה קבוע/ה', c.companion ?? 'אין מלווה קבועה'], ['מזמין/ת השירות', c.orderer], ['הביקור הבא', c.next]].filter(([, v]) => v && v !== '—').map(([k, v]) => <div key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}
+                  </dl>
+                  <div className="lead-card-row">
+                    <Link className="btn secondary sm" to={`/admin/clients/${c.id}`}>תיק לקוח</Link>
+                    <span style={{ marginInlineStart: 'auto' }}><RowActions what={`הלקוח/ה ${c.name}`} onEdit={() => openForm('client', { id: c.id })} onDelete={() => askDelete('client', c.id)} /></span>
+                  </div>
+                </div>
+              </CompactCard>
+            )
+          })}
+          {rows.length === 0 && <p className="muted">לא נמצאו לקוחות. אפשר לנסות שם אחר או להוסיף לקוח/ה חדש/ה.</p>}
         </div>
       </Card>
     </>
