@@ -139,7 +139,7 @@ const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
 const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
 const fmtFull=(iso:string|null|undefined)=>{if(!iso)return 'בלי תאריך מעקב';const d=new Date(iso.length===10?iso+'T09:00:00':iso);return d.toLocaleString('he-IL',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
-function StageUnit({lead}:{lead:Lead}){const st=STAGES.find(x=>x.value===stageOf(lead))!;const iso=lead.followUpAt||lead.followUpOn;const due=dueState(lead.followUpOn,lead.status);const tone=!iso?'gray':due==='overdue'?'red':due?'orange':'green';return <span className={`stage-unit u-${tone}`}><span className="stage-dot"/><strong>{st.label}</strong><span>|</span><span>{fmtFull(iso)}{due==='overdue'?' · באיחור':due?' · היום':''}</span></span>}
+function StageUnit({lead}:{lead:Lead}){const st=STAGES.find(x=>x.value===stageOf(lead))!;const iso=lead.followUpAt||lead.followUpOn;const due=dueState(lead.followUpOn,lead.status);const tone=!iso?'gray':due==='overdue'?'red':due?'orange':'green';return <span className={`stage-unit u-${tone}`} dir="rtl"><span>{fmtFull(iso)}{due==='overdue'?' · באיחור':due?' · היום':''}</span><span>|</span><strong>{st.label}</strong><span className="stage-dot"/></span>}
 
 function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
   lead: Lead; autoOpen?: boolean; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
