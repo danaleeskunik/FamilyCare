@@ -6,6 +6,7 @@ import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type
 import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, ownerOf, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
 import { useAuth } from '../../store/AuthStore'
 import { dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
+import { CloseToList, useSingleOpen } from '../../components/CompactCard'
 import { HOME_SUB_TRADES, VENDOR_CATEGORIES, inferVendorCategory, vendorCategoryLabel, type VendorCategory } from '../../data/model'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
@@ -278,8 +279,8 @@ export default function BizDev() {
   const [activityMissing, setActivityMissing] = useState(false)
   const [followAtMissing, setFollowAtMissing] = useState(false)
   const [params] = useSearchParams()
-  const [openId, setOpenId] = useState<string | null>(() => params.get('lead'))
-  useEffect(() => { const id = params.get('lead'); if (id) { setOpenId(id); const timers = [100, 500, 1200, 2000].map((ms) => setTimeout(() => document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), ms)); return () => timers.forEach(clearTimeout) } }, [params])
+  const { openId, setOpenId, toggle: toggleOpen, close: closeOpen } = useSingleOpen(params.get('lead'))
+  useEffect(() => { const id = params.get('lead'); if (id) setOpenId(id) }, [params, setOpenId])
   const [saving, setSaving] = useState(false)
   const blank = (): Fields => ({ name: '', phone: '', email: '', org_type: 'מפנה', area: '', contact_date: today(), audience: '', notes: '', next_step: '', follow_up_on: '', follow_up_at: '', status: 'new', extras: emptyExtras(), owner: 'alon' })
   const [form, setForm] = useState<Fields>(blank)
@@ -412,7 +413,7 @@ export default function BizDev() {
   }, [rows])
   const toneRank = (r: Row) => { const t = toneOf(effOf(r), !!dueState(followOf(r), r.status)); return t === 'before' ? 0 : t === 'after' ? 1 : 2 }
   const famOf = (r: Row): Family => familyOf(r, fieldsOf(r))
-  const base = rows.filter((r) => r.id === params.get('lead') || ((ownerFilter === 'all' || ownerOf(r) === ownerFilter) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase()))))
+  const base = rows.filter((r) => r.id === openId || r.id === params.get('lead') || ((ownerFilter === 'all' || ownerOf(r) === ownerFilter) && (filter === 'all' || effOf(r) === filter) && (prio === 'all' || priorityOf(r) === prio) && (!q.trim() || `${r.name} ${r.phone ?? ''} ${r.email ?? ''} ${r.area ?? ''} ${r.audience ?? ''} ${r.notes} ${r.next_step ?? ''} ${r.org_type ?? ''} ${famOf(r)}`.toLowerCase().includes(q.trim().toLowerCase()))))
   const famCounts = useMemo(() => { const c: Record<string, number> = {}; for (const r of base) { const fm = famOf(r); c[fm] = (c[fm] ?? 0) + 1 } return c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, prio, q, ownerFilter])
@@ -420,7 +421,7 @@ export default function BizDev() {
   const followKey = (r: Row) => { const f = fieldsOf(r); return f.follow_up_at || (f.follow_up_on ? `${f.follow_up_on}T09:00` : '9999') }
   // Sorted by follow-up date like משימות לטיפול: overdue -> today -> soon -> no date; not relevant last.
   const ownerRankOf = (r: Row) => (isRoy && ownerOf(r) !== 'alon' ? 0 : 1)
-  const shown = base.filter((r) => family === 'all' || famOf(r) === family).sort((a, b) =>
+  const shown = base.filter((r) => openId ? r.id === openId : (family === 'all' || famOf(r) === family)).sort((a, b) =>
     ownerRankOf(a) - ownerRankOf(b)
     || trafficRankOf(a) - trafficRankOf(b)
     || followKey(a).localeCompare(followKey(b))
@@ -428,7 +429,7 @@ export default function BizDev() {
     || priorityScore(b) - priorityScore(a))
   return (
     <>
-      <div className="leads-head">
+      {!openId && <div className="leads-head">
         <div className="leads-title-row">
           <h2>פיתוח עסקי</h2>
           <button type="button" className="lead-new-cube" aria-expanded={showAddForm} onClick={() => setShowAddForm(!showAddForm)}>
@@ -474,14 +475,14 @@ export default function BizDev() {
             <Button variant="secondary" icon="plus" disabled={seeding} onClick={() => void seedAll()}>{seeding ? 'טוען…' : `טעינת רשימות קיימות (${BIZ_SEEDS.length})`}</Button>
           </div>
         )}
-      </div>
+      </div>}
       {setupNeeded && (
         <Callout tone="warning" title="הערה">
           <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר. אפשר לערוך הכול כרגיל.</p>
         </Callout>
       )}
       {error && <Callout tone="warning" title="משהו לא הצליח">{error}</Callout>}
-      {showAddForm && (
+      {!openId && showAddForm && (
       <Card flush>
         <CardHead title="גורם חדש"><span className="card-meta">שיחה או פגישה עם גורם רלוונטי. ממלאים מה שיש, לא חייבים הכול.</span></CardHead>
         <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 18px' }}>
@@ -495,7 +496,7 @@ export default function BizDev() {
       </Card>
       )}
 
-      {callView && (
+      {!openId && callView && (
         <Card flush>
           <CardHead title="סדר שיחות"><span className="card-meta">30 ראשונים לפי סיכוי. דני שטיינמץ כבר נפגש, לא בתור השיחות.</span></CardHead>
           <div style={{ padding: '10px 18px', display: 'grid', gap: 14 }}>
@@ -522,8 +523,8 @@ export default function BizDev() {
               const head = rank === 4 ? 'הסתיים – מתאים' : rank === 5 ? 'הסתיים – לא מתאים' : TRAFFIC_HEAD[trafficOf(fieldsOf(r))]
               return (
                 <Fragment key={r.id}>
-                  {rank !== prev && <h3 className={`biz-family-head biz-traffic-head ${rank === 4 ? 'joined' : rank === 5 ? 'irrelevant' : trafficOf(fieldsOf(r))}`}>{head} <span>{shown.filter((x) => trafficRankOf(x) === rank).length}</span></h3>}
-                  <BizCard row={r} family={fm} acts={activity[r.id] ?? []} activityMissing={activityMissing} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} onSave={saveCard} onDelete={remove} onSetOwner={setOwner} onAddActivity={addActivity} />
+                  {!openId && rank !== prev && <h3 className={`biz-family-head biz-traffic-head ${rank === 4 ? 'joined' : rank === 5 ? 'irrelevant' : trafficOf(fieldsOf(r))}`}>{head} <span>{shown.filter((x) => trafficRankOf(x) === rank).length}</span></h3>}
+                  <BizCard row={r} family={fm} acts={activity[r.id] ?? []} activityMissing={activityMissing} open={openId === r.id} onToggle={() => toggleOpen(r.id)} onClose={closeOpen} onSave={saveCard} onDelete={remove} onSetOwner={setOwner} onAddActivity={addActivity} />
                 </Fragment>
               )
             })}
@@ -645,8 +646,8 @@ function DisciplineCube({ org, name, onPick }: { org: string; name: string; onPi
   )
 }
 
-function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, onDelete, onSetOwner, onAddActivity }: {
-  row: Row; family: Family; acts: Activity[]; activityMissing: boolean; open: boolean; onToggle: () => void
+function BizCard({ row, family, acts, activityMissing, open, onToggle, onClose, onSave, onDelete, onSetOwner, onAddActivity }: {
+  row: Row; family: Family; acts: Activity[]; activityMissing: boolean; open: boolean; onToggle: () => void; onClose: () => void
   onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void; onSetOwner: (id: string, owner: Owner) => void
   onAddActivity: (leadId: string, a: Omit<Activity, 'id' | 'lead_id'>) => Promise<boolean>
 }) {
@@ -679,7 +680,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
         <span className="lead-irrelevant-actions">
           <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
-          <button type="button" className="lead-expand" aria-expanded={expanded} onClick={onToggle}>הרחב ▾</button>
+          <button type="button" className="lead-expand entity-toggle" aria-expanded={expanded} onClick={onToggle}>הרחבה</button>
         </span>
       </article>
     )
@@ -695,7 +696,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
         </span>
       </div>
       <div className="lead-card-row">
-        <button type="button" className="lead-expand" aria-expanded={open} onClick={onToggle}>{open ? 'סגור ▴' : 'הרחב ועריכה ▾'}</button>
+        <button type="button" className={`lead-expand entity-toggle${open ? ' is-open' : ''}`} aria-expanded={open} onClick={onToggle}>{open ? 'סגור' : 'הרחבה'}</button>
         <span className="lead-pills">
           {f.phone && <a className="lead-pill" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
           {wa && <a className="lead-pill wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -734,7 +735,6 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
               <span className="biz-bb-row">
                 <Button className="biz-bb-btn" onClick={() => void save()}>שמירת עריכה</Button>
                 {due && <a className="biz-bb-wa" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
-                {f.status === 'not_relevant' && <Button className="biz-bb-btn" variant="secondary" onClick={onToggle}>צמצום</Button>}
               </span>
               <span className="biz-bb-note">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : 'נשמר גם ביציאה מהשדה'}</span>
             </div>
@@ -751,6 +751,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
               <button type="button" className="biz-delete-link" aria-label={`מחיקת ${f.name}`} onClick={() => setConfirming(true)}>מחיקת כרטיס</button>
             )}
           </div>
+          <CloseToList onClose={onClose} />
         </>
       )}
     </article>

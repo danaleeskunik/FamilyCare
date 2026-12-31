@@ -5,6 +5,7 @@ import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, type
 import { HOME_SUB_TRADES, VENDOR_CATEGORIES, vendorCategoryLabel, type Vendor, type VendorCategory } from '../../data/model'
 import { supabase } from '../../lib/supabase'
 import { useStore } from '../../store/AppStore'
+import { CloseToList, useSingleOpen } from '../../components/CompactCard'
 import { useAuth } from '../../store/AuthStore'
 
 /** ספקים לפי קטגוריות (Alon 29.12.2026): category filters with counts like
@@ -17,7 +18,7 @@ export default function Vendors() {
   const [cat, setCat] = useState<'all' | VendorCategory>('all')
   const [sub, setSub] = useState('all')
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const { openId, toggle, close } = useSingleOpen()
   const [over, setOver] = useState<Record<string, Partial<Vendor>>>({})
   const rows0 = useMemo(() => vendors.map((v) => ({ ...v, ...over[v.id] })), [vendors, over])
 
@@ -41,10 +42,10 @@ export default function Vendors() {
 
   const ratingNum = (v: Vendor) => { const n = Number(v.rating); return Number.isNaN(n) ? -1 : n }
   const rows = rows0
-    .filter((v) => (cat === 'all' || v.category === cat)
+    .filter((v) => v.id === openId || ((cat === 'all' || v.category === cat)
       && (cat !== 'home' || sub === 'all' || (v.subTrade || 'אחר') === sub)
       && (ownerFilter === 'all' || v.owner === ownerFilter)
-      && (!q.trim() || [v.name, v.field, v.area, vendorCategoryLabel(v.category), v.subTrade].some((s) => s.includes(q.trim()))))
+      && (!q.trim() || [v.name, v.field, v.area, vendorCategoryLabel(v.category), v.subTrade].some((s) => s.includes(q.trim())))))
     .sort((a, b) => Number(a.licBad) - Number(b.licBad)
       || (isRoy ? Number(a.owner === 'alon') - Number(b.owner === 'alon') : 0)
       || Number(b.recommended) - Number(a.recommended)
@@ -55,19 +56,19 @@ export default function Vendors() {
 
   return (
     <>
-      <div className="grid cols-3">
+      {!openId && <div className="grid cols-3">
         <StatCard label="ספקים מאושרים" figure={rows0.length} note={`ב-${new Set(rows0.map((v) => v.category)).size} קטגוריות`} />
         <StatCard label="רישיון או ביטוח שפג" figure={frozen} note="מוקפאים עד חידוש" color="var(--danger)" />
         <StatCard label="דירוג ממוצע" figure={avg} note={`מ-${rated.length} ספקים עם דירוג`} />
-      </div>
+      </div>}
 
-      {frozen > 0 && (
+      {!openId && frozen > 0 && (
         <Callout tone="warning" title="בקרת רישיונות">
           {rows0.filter((v) => v.licBad).map((v) => `${v.name} (${v.lic})`).join(' · ')} — מוקפאים ולא נשלחים ללקוחות עד חידוש.
         </Callout>
       )}
 
-      <div className="biz-families" role="group" aria-label="סינון לפי קטגוריה">
+      {!openId && <div className="biz-families" role="group" aria-label="סינון לפי קטגוריה">
         <button type="button" className={`biz-family-chip${cat === 'all' ? ' active' : ''}`} aria-pressed={cat === 'all'} onClick={() => { setCat('all'); setSub('all') }}>
           הכול <b>{rows0.length}</b>
         </button>
@@ -77,9 +78,9 @@ export default function Vendors() {
             {c.label} <b>{catCount(c.value)}</b>
           </button>
         ))}
-      </div>
+      </div>}
 
-      {cat === 'home' && (
+      {!openId && cat === 'home' && (
         <div className="biz-families" role="group" aria-label="סינון לפי תת־מקצוע באחזקת הבית">
           <button type="button" className={`chip${sub === 'all' ? ' active' : ''}`} aria-pressed={sub === 'all'} onClick={() => setSub('all')}>הכול <b>{homeRows.length}</b></button>
           {HOME_SUB_TRADES.map((s) => (
@@ -90,16 +91,16 @@ export default function Vendors() {
         </div>
       )}
 
-      <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+      {!openId && <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <OwnerFilterChips value={ownerFilter} counts={ownerCounts(rows0, (v) => v.owner)} onChange={setOwnerFilter} />
         <input className="search" placeholder="חיפוש שם, מקצוע או אזור…" aria-label="חיפוש ספקים" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
         <Button size="sm" icon="plus" onClick={() => openForm('vendor')}>ספק חדש</Button>
-      </div>
+      </div>}
 
-      <h2 className="biz-family-head">
+      {!openId && <h2 className="biz-family-head">
         {cat === 'all' ? 'כל הספקים' : vendorCategoryLabel(cat)}{cat === 'home' && sub !== 'all' ? ` · ${sub}` : ''} <span>{rows.length}</span>
-      </h2>
-      <div className="muted">מומלץ ★ קודם, אחר כך דירוג · מוקפא בגלל רישיון/ביטוח יורד למטה באדום</div>
+      </h2>}
+      {!openId && <div className="muted">מומלץ ★ קודם, אחר כך דירוג · מוקפא בגלל רישיון/ביטוח יורד למטה באדום</div>}
 
       <div className="stack" style={{ gap: 8 }}>
         {rows.map((v) => {
@@ -115,14 +116,11 @@ export default function Vendors() {
                 </span>
                 <RowActions what={`הספק ${v.name}`} onEdit={() => openForm('vendor', { id: v.id })} onDelete={() => askDelete('vendor', v.id)} />
               </div>
-              <button type="button" className="vendor-card-main" aria-expanded={open} onClick={() => setOpenId(open ? null : v.id)}>
+              <div className="vendor-card-main">
                 <span className="lead-name">{v.name}</span>
-                <span className="muted">
-                  {vendorCategoryLabel(v.category)}{v.subTrade ? ` · ${v.subTrade}` : ''}{v.field && v.field !== v.subTrade ? ` · ${v.field}` : ''}
-                  {v.area ? ` · ${v.area}` : ''}{v.phone ? ` · ${v.phone}` : ''}
-                </span>
                 {v.price && <span className="vendor-price">{v.price}</span>}
-              </button>
+                <button type="button" className={`lead-expand entity-toggle${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => toggle(v.id)}>{open ? 'סגור' : 'הרחבה'}</button>
+              </div>
               {open && (
                 <div className="stack" style={{ gap: 10 }}>
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -136,6 +134,7 @@ export default function Vendors() {
                   <div className="muted" style={v.licBad ? { color: 'var(--danger)', fontWeight: 700 } : undefined}>
                     רישיון / ביטוח: {v.lic}{v.since ? ` · איתנו מ-${v.since.slice(0, 4)}` : ''}
                   </div>
+                  <div className="muted">{vendorCategoryLabel(v.category)}{v.subTrade ? ` · ${v.subTrade}` : ''}{v.field && v.field !== v.subTrade ? ` · ${v.field}` : ''}{v.area ? ` · ${v.area}` : ''}</div>
                   {v.notes && <div>הערות: {v.notes}</div>}
                   <div className="row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
                     <OwnerControl owner={v.owner} name={v.name} onChange={(o) => setOwner(v, o)} />
@@ -143,6 +142,7 @@ export default function Vendors() {
                       ★ מומלץ
                     </button>
                   </div>
+                  <CloseToList onClose={close} />
                 </div>
               )}
             </Card>

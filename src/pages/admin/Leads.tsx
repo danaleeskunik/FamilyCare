@@ -6,6 +6,7 @@ import { channelOf } from '../../lib/source'
 import { useStore } from '../../store/AppStore'
 import { useAuth } from '../../store/AuthStore'
 import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, ownerOf, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
+import { CloseToList, useSingleOpen } from '../../components/CompactCard'
 import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
@@ -124,7 +125,6 @@ function ExtraFields({ values, onChange, onBlurSave }: { values: Extras; onChang
   )
 }
 
-const statusLabel = (st: Status) => STATUSES.find((x) => x.value === st)?.label ?? st
 /** Alon 25.12: light green frame before the call, dark green after the first call,
  *  red + narrow row at the bottom for not-relevant. A due follow-up means it is
  *  time to talk again, so it goes back to the light "before" group on top. */
@@ -136,13 +136,12 @@ const toneOf = (l: Lead): Tone =>
 const toneRank = (l: Lead) => (toneOf(l) === 'before' ? 0 : toneOf(l) === 'after' ? 1 : 2)
 const TONE_HEADS: Record<Tone, string> = { before: 'לפני שיחה — לדבר', after: 'אחרי שיחה ראשונה', irrelevant: 'לא רלוונטי' }
 const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
-const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
 const fmtFull=(iso:string|null|undefined)=>{if(!iso)return 'בלי תאריך מעקב';const d=new Date(iso.length===10?iso+'T09:00:00':iso);return d.toLocaleString('he-IL',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
 function StageUnit({lead}:{lead:Lead}){const st=STAGES.find(x=>x.value===stageOf(lead))!;const iso=lead.followUpAt||lead.followUpOn;const due=dueState(lead.followUpOn,lead.status);const tone=!iso?'gray':due==='overdue'?'red':due?'orange':'green';return <span className={`stage-unit u-${tone}`} dir="rtl"><span>{fmtFull(iso)}{due==='overdue'?' · באיחור':due?' · היום':''}</span><span>|</span><strong>{st.label}</strong><span className="stage-dot"/></span>}
 
-function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
-  lead: Lead; autoOpen?: boolean; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
+function LeadCard({ lead, expanded, onToggle, onClose, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
+  lead: Lead; expanded: boolean; onToggle: () => void; onClose: () => void; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
   onNotes: (id: string, text: string, x: Extras) => Promise<void>; onExtras: (id: string, x: Extras, baseNotes: string) => Promise<void>
   onIdentity: (id: string, name: string, phone: string) => Promise<void>; onDelete: (id: string) => void; onSetOwner: (id: string, owner: Owner) => void
 }) {
@@ -152,10 +151,7 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
   const [extras, setExtras] = useState<Extras>(lead.extras)
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [confirming, setConfirming] = useState(false)
-  // "לא רלוונטי" cards collapse to one line; expand to see/edit everything.
-  const [expanded, setExpanded] = useState(!!autoOpen)
   const cardRef = useRef<HTMLElement>(null)
-  useEffect(() => { if (autoOpen) { setExpanded(true); const timers = [100, 500, 1200].map((ms) => setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), ms)); return () => timers.forEach(clearTimeout) } }, [autoOpen])
   const [showFollow, setShowFollow] = useState(false)
   const [showHistory,setShowHistory]=useState(false); const [history,setHistory]=useState<any[]>([]); const [pending,setPending]=useState<Stage|null>(null)
   const notesRef = useRef<HTMLTextAreaElement>(null)
@@ -196,7 +192,6 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
 
   const due = dueState(lead.followUpOn, lead.status)
   const wa = waNumber(lead.phone)
-  const sub = subtitleOf(lead)
   const tone = toneOf(lead)
   // Not relevant: one narrow red row (name + reason), expand to see/edit everything.
   if (tone === 'irrelevant' && !expanded) {
@@ -208,7 +203,7 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
         {lead.phone && <a className="lead-irrelevant-phone" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Ltr>{lead.phone}</Ltr></a>}
         <span className="lead-irrelevant-actions">
           <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
-          <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(true)}>הרחב ▾</button>
+          <button type="button" className="lead-expand entity-toggle" aria-expanded={expanded} onClick={onToggle}>הרחבה</button>
         </span>
       </article>
     )
@@ -216,12 +211,8 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
   return (
     <article ref={cardRef} id={`lead-${lead.id}`} className={`lead lead-card compact-card ${lead.status} tone-${tone}`}>
       <div className="lead-card-head">
-        <span className="lead-badge-row">
-          <span className={`lead-badge ${lead.status}`}>{statusLabel(lead.status)}{isWhatsApp(lead) ? ' · WhatsApp' : ''}</span>
-          <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
-        </span>
         <strong className="lead-name">{lead.name}</strong>
-        {sub && <span className="lead-sub">{sub}</span>}
+        <OwnerChip owner={lead.owner} name={lead.name} onCycle={() => onSetOwner(lead.id, nextOwner(lead.owner))} />
         <dl className="lead-facts">
           {([
             ['עיר ההורה', lead.extras.area],
@@ -230,12 +221,13 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
             ['תקציב', lead.extras.budget_ok],
             ['נקבעה שיחה', lead.followUpOn ? `כן, ${fmtDay(lead.followUpOn)}` : lead.status === 'scheduled' ? 'כן' : 'לא'],
             ['הצעד הבא', lead.extras.next_step],
+            ['מקור', isWhatsApp(lead) ? 'WhatsApp' : ''],
           ] as const).filter(([k, v]) => v && !(k === 'נקבעה שיחה' && v === 'לא')).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </div>
       <div className="lead-card-row">
-        <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {lead.followUpOn ? `שיחה ${due ? 'היום' : ''} ${fmtDay(lead.followUpOn)}` : 'שיחה'} · {expanded ? 'סגור ▴' : 'הרחב ▾'}
+        <button type="button" className={`lead-expand entity-toggle${expanded ? ' is-open' : ''}`} aria-expanded={expanded} onClick={onToggle}>
+          {expanded ? 'סגור' : 'הרחבה'}
         </button>
         {due && <span style={duePillStyle}>{dueLabel(due)}</span>}<StageUnit lead={lead}/>
         <span className="lead-pills">
@@ -305,6 +297,7 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
               <input className="input" defaultValue={lead.lostReason} onBlur={(e) => { const v = e.target.value.trim(); if (v !== lead.lostReason) onUpdate(lead.id, { lost_reason: v || null }) }} />
             </label>
           )}
+          <CloseToList onClose={onClose} />
         </>
       )}
     </article>
@@ -327,6 +320,8 @@ export default function Leads() {
   const [q, setQ] = useState('')
   const [params] = useSearchParams()
   const openLeadId = params.get('lead')
+  const { openId, setOpenId, toggle: toggleOpen, close: closeOpen } = useSingleOpen(openLeadId)
+  useEffect(() => { if (openLeadId) setOpenId(openLeadId) }, [openLeadId, setOpenId])
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [status, setStatus] = useState<Status>('new')
@@ -495,7 +490,7 @@ export default function Leads() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueLeads.map((l) => `${l.id}${l.followUpOn}`).join(','), ofKind.map((l) => `${l.id}${l.status}`).join(',')])
   const ownerRank = (l: Lead) => (isRoy && l.owner !== 'alon' ? 0 : 1)
-  const shown = [...ofKind].sort((a, b) => ownerRank(a) - ownerRank(b) || toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => l.id === openLeadId || ((ownerFilter === 'all' || l.owner === ownerFilter) && (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))))
+  const shown = [...ofKind].sort((a, b) => ownerRank(a) - ownerRank(b) || toneRank(a) - toneRank(b) || dueRank(a.followUpOn, a.status) - dueRank(b.followUpOn, b.status) || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')).filter((l) => openId ? l.id === openId : (l.id === openLeadId || ((ownerFilter === 'all' || l.owner === ownerFilter) && (filter === 'all' || l.status === filter) && (!q.trim() || `${l.name} ${l.phone ?? ''} ${l.email ?? ''} ${l.notes} ${l.lostReason} ${Object.values(l.extras).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))))
 
   if (setupNeeded) {
     return (
@@ -507,7 +502,7 @@ export default function Leads() {
 
   return (
     <>
-      <div className="leads-head">
+      {!openId && <div className="leads-head">
         <div className="leads-title-row">
           <h2>לקוחות חדשים</h2>
           <button type="button" className="lead-new-cube" aria-expanded={showAddForm} onClick={() => setShowAddForm(!showAddForm)}>
@@ -530,13 +525,13 @@ export default function Leads() {
           </div>
           <OwnerFilterChips value={ownerFilter} counts={ownerCounts(ofKind, (l) => l.owner)} onChange={setOwnerFilter} />
         </div>
-      </div>
+      </div>}
       {colsMissing && (
         <Callout tone="warning" title="הערה">
           <p>חלק מהשדות יישמרו בהערות עד לעדכון מערכת קצר.</p>
         </Callout>
       )}
-      {showAddForm && (
+      {!openId && showAddForm && (
       <Card flush>
         <CardHead title="לקוח חדש">
           <span className="card-meta">שיחת פתיחה עם משפחה. רק שם ההורה וטלפון חובה, השאר לפי מה שעולה בשיחה.</span>
@@ -578,11 +573,11 @@ export default function Leads() {
         : shown.length === 0 ? <Empty text={ofKind.length === 0 ? 'עוד אין כאן רשומות. לוחצים על כפתור לקוח חדש למעלה, עם שם וטלפון.' : 'אין לקוחות חדשים שמתאימים לחיפוש או לסינון.'} />
         : <div className="lead-list lead-list-compact">{shown.map((l, i) => (
             <Fragment key={l.id}>
-              {(i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
-              <LeadCard key={l.id} lead={l} autoOpen={openLeadId === l.id} onUpdate={update} onSetOwner={setOwner} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
+              {!openId && (i === 0 || toneOf(shown[i - 1]) !== toneOf(l)) && <h3 key={`head-${toneOf(l)}`} className={`lead-group-head tone-${toneOf(l)}`}>{TONE_HEADS[toneOf(l)]} · {shown.filter((x) => toneOf(x) === toneOf(l)).length}</h3>}
+              <LeadCard key={l.id} lead={l} expanded={openId === l.id} onToggle={() => toggleOpen(l.id)} onClose={closeOpen} onUpdate={update} onSetOwner={setOwner} onOpenClient={role === 'admin' ? openClient : null} onTransferStaff={role === 'admin' ? transferStaff : null} onNotes={saveNotes} onExtras={saveExtras} onIdentity={saveIdentity} onDelete={remove} />
             </Fragment>
           ))}</div>}
-      {channels.length > 0 && (
+      {!openId && channels.length > 0 && (
         <Card flush>
           <CardHead title="מאיפה מגיעות הפניות" />
           <div className="table-wrap">

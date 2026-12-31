@@ -706,3 +706,13 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .disc-free{width:130px}
 .disc-save{font:inherit;font-size:14px;font-weight:800;border:0;border-radius:999px;padding:5px 16px;background:#0b6e7a;color:#fff;cursor:pointer}
 .disc-cancel{font:inherit;font-size:14px;font-weight:700;border:0;background:none;color:#667085;cursor:pointer;padding:5px 4px}
+
+/* Expand/close focus mode (Alon 31.12.2026, mockup v2 approved): הרחבה pill
+   in the list, dark סגור on the open entity, full-width close bar at the
+   bottom. No caption under the entity name; status appears once. */
+.entity-toggle { flex: none; min-height: 40px; padding: 6px 22px; border: 1.5px solid #0b6e63; border-radius: 999px; background: #fff; color: #0b6e63; font: 800 15px var(--font-ui); cursor: pointer; white-space: nowrap; }
+.entity-toggle:hover { background: #e6f4f1; }
+.entity-toggle.is-open { background: #084f4f; border-color: #084f4f; color: #fff; }
+.entity-toggle:focus-visible, .close-to-list:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.close-to-list { display: block; width: 100%; min-height: 52px; margin-top: 14px; border: 0; border-radius: 12px; background: #084f4f; color: #fff; font: 800 17px var(--font-ui); cursor: pointer; }
+.close-to-list:hover { background: #063f3f; }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import StaffAvatar from '../../components/StaffAvatar'
 import { Link } from 'react-router-dom'
 import { Button, Card, CardHead, Ltr, RowActions, StatCard } from '../../components/ui'
-import { CompactCard } from '../../components/CompactCard'
+import { CompactCard, useSingleOpen } from '../../components/CompactCard'
 import { useStore } from '../../store/AppStore'
 import { supabase } from '../../lib/supabase'
 import { PLAN_RATES, usePrices } from '../../data/pricing'
@@ -44,32 +44,31 @@ export default function Clients() {
   const usage = clients.map((c) => c.used.split('/').map((x) => parseFloat(x))).filter(([u, t]) => t > 0 && !Number.isNaN(u))
   const quota = usage.length ? Math.round((usage.reduce((a, [u, t]) => a + u / t, 0) / usage.length) * 100) : null
   const [q, setQ] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
-  const rows = clients.filter((c) => [c.name, c.area, c.plan[1]].some((s) => s.includes(q.trim())))
+  const { openId, toggle } = useSingleOpen()
+  const rows = clients.filter((c) => openId ? c.id === openId : [c.name, c.area, c.plan[1]].some((s) => s.includes(q.trim())))
 
   return (
     <>
-      <div className="grid cols-2">
+      {!openId && <div className="grid cols-2">
         <StatCard label="לקוחות פעילים" figure={clients.length} note="יעד שנתיים: 100 משפחות" />
         <StatCard label="ניצול מכסה ממוצע" figure={quota === null ? '—' : `${quota}%`} note="מהמפגשים שבמסלול נוצלו החודש" />
-      </div>
+      </div>}
 
       <Card flush>
-        <CardHead title="כל הלקוחות">
+        {!openId && <CardHead title="כל הלקוחות">
           <input className="search" placeholder="חיפוש לפי שם, אזור או מסלול" aria-label="חיפוש לקוחות" value={q} onChange={(e) => setQ(e.target.value)} />
           <Button size="sm" variant="secondary" onClick={exportCsv}>ייצוא CSV</Button>
           <Link className="btn secondary sm" to="/admin/questionnaire">מילוי שאלון</Link>
           <Button size="sm" icon="plus" onClick={() => openForm('client')}>לקוח/ה חדש/ה</Button>
-        </CardHead>
+        </CardHead>}
         <div className="entity-list">
           {rows.map((c) => {
             const expanded = openId === c.id
             return (
               <CompactCard key={c.id} badge={c.plan[1]} badgeClass={c.plan[0]}
                 name={<Link to={`/admin/clients/${c.id}`}>{c.name}</Link>}
-                sub={[c.age ? `גיל ${c.age}` : '', c.area].filter(Boolean).join(' · ')}
                 facts={[['מלווה קבוע/ה', c.companion ? <CompanionCell id={c.companionId} name={c.companion} /> : <span style={{ color: 'var(--danger)', fontWeight: 600 }}>אין מלווה קבועה</span>], ['מפגשים', <Ltr>{c.used}</Ltr>], ['הביקור הבא', c.next]]}
-                phone={c.phone} expanded={expanded} onToggle={() => setOpenId(expanded ? null : c.id)}>
+                phone={c.phone} expanded={expanded} onToggle={() => toggle(c.id)}>
                 <div className="entity-detail">
                   <dl className="lead-facts">
                     {[['גיל', c.age || ''], ['מקום מגורים', c.area], ['מסלול', c.plan[1]], ['מפגשים', c.used], ['מלווה קבוע/ה', c.companion ?? 'אין מלווה קבועה'], ['מזמין/ת השירות', c.orderer], ['הביקור הבא', c.next]].filter(([, v]) => v && v !== '—').map(([k, v]) => <div key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}

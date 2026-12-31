@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Callout, Card, CardHead, Empty, Ltr, RowActions } from '../../components/ui'
 import { TextAreaField, TextField } from '../../components/Fields'
-import { CompactCard } from '../../components/CompactCard'
+import { CompactCard, useSingleOpen } from '../../components/CompactCard'
 import { supabase } from '../../lib/supabase'
 import { useStore } from '../../store/AppStore'
 import { TODAY } from '../../data/model'
@@ -23,7 +23,7 @@ export default function Todos() {
   const [editing, setEditing] = useState<typeof blank | null>(null)
   const [err, setErr] = useState('')
   const [removing, setRemoving] = useState<string | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const { openId, toggle: toggleOpen } = useSingleOpen()
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('admin_todos').select('*').order('due_on', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true })
@@ -109,7 +109,7 @@ export default function Todos() {
       <CompactCard key={t.id} badge={<><span className={`biz-traffic-dot ${traffic(t)}`} /> {dueLabel(t)}</>}
         badgeClass={traffic(t) === 'overdue' && !t.done ? 'red' : traffic(t) === 'today' ? 'orange' : traffic(t) === 'future' ? 'green' : 'neutral'}
         name={<span className="row" style={{ gap: 8 }}><input type="checkbox" className="todo-check" checked={t.done} onChange={() => void toggle(t)} aria-label={`סימון ״${t.title}״ כבוצע`} /><span className={t.done ? 'todo-title-done' : undefined}>{t.link && !t.done ? <Link to={t.link} style={{ color: 'inherit' }}>{t.title}</Link> : t.title}</span></span>}
-        phone={phoneOf(t)} expanded={expanded} onToggle={() => setOpenId(expanded ? null : t.id)}
+        phone={phoneOf(t)} expanded={expanded} onToggle={() => toggleOpen(t.id)}
         toneClass={`todo-compact${t.done ? ' done' : ''}`}
         actions={t.link && !t.done ? <Link className="btn secondary sm" to={t.link}>פתיחה</Link> : undefined}>
         <div className="entity-detail">
@@ -129,11 +129,11 @@ export default function Todos() {
   return (
     <>
       <Card flush>
-        <CardHead title="משימות לטיפול">
+        {!openId && <CardHead title="משימות לטיפול">
           <span className="card-meta">{open.length} פתוחות</span>
           {!editing && <Button size="sm" icon="plus" onClick={() => { setErr(''); setEditing(blank) }}>משימה חדשה</Button>}
-        </CardHead>
-        {editing && (
+        </CardHead>}
+        {!openId && editing && (
           <div className="inset stack" style={{ gap: 10, margin: '0 18px 14px' }}>
             <TextField label="מה צריך לטפל?" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} error={err} />
             <TextAreaField label="פרטים (לא חובה)" value={editing.details} onChange={(v) => setEditing({ ...editing, details: v })} rows={3} />
@@ -145,10 +145,11 @@ export default function Todos() {
           </div>
         )}
         {loading ? <p className="muted" role="status" style={{ padding: 18 }}>טוענת…</p>
+          : openId ? <div className="entity-list">{items.filter((t) => t.id === openId).map(row)}</div>
           : open.length === 0 ? <div style={{ padding: 18 }}><Empty text="אין משימות פתוחות. אפשר להוסיף את הראשונה." /></div>
           : <div className="entity-list">{open.map(row)}</div>}
       </Card>
-      {done.length > 0 && (
+      {!openId && done.length > 0 && (
         <Card flush>
           <CardHead title="הושלמו"><span className="card-meta">{done.length}</span></CardHead>
           <div className="entity-list">{done.map(row)}</div>
