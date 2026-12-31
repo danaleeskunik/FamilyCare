@@ -72,16 +72,28 @@ function EditLoader<T>({ title, load, children }: { title: string; load: () => P
 const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 function TaskForm({ editId, preset }: { editId: string | null; preset: Record<string, string> }) {
-  const { tasks, clients, assignable, vendors, regions, saveTask, closeForm, setRegionFilter, notify } = useStore()
+  const { tasks, clients, assignable, vendors, regions, saveTask, closeForm, setRegionFilter, notify, reload } = useStore()
   const existing = editId ? tasks.find((t) => t.id === editId) : undefined
+  // "אירוע חדש" from the calendar: one form, five selectors — client, companion,
+  // supplier, lead, business development. A lead / business-development event is
+  // saved on that record's follow-up date+hour, so it lands in the calendar.
+  const isEvent = !editId && preset.event === '1'
   const [v, setV] = useState({
     date: existing?.date ?? preset.date ?? TODAY, time: existing?.time ?? preset.time ?? nowHM(), clientId: existing?.clientId ?? preset.clientId ?? '',
     task: existing?.task ?? preset.task ?? '', staffId: existing?.staffId ?? '', vendorId: existing?.vendorId ?? '',
     regionId: existing?.regionId ? String(existing.regionId) : '', status: existing?.statusKey ?? 'planned',
     checkedIn: existing?.checkedIn ?? '', checkedOut: existing?.checkedOut ?? '', location: existing?.location ?? '',
+    leadId: '', bizId: '',
   })
   const [err, setErr] = useState<Errors>({})
   const set = (k: keyof typeof v) => (val: string) => setV((s) => ({ ...s, [k]: val }))
+  const [leadOptions, setLeadOptions] = useState<{ id: string; name: string; kind: string | null }[]>([])
+  useEffect(() => {
+    if (!isEvent) return
+    void supabase.from('leads').select('id,name,kind').neq('status', 'not_relevant').order('name')
+      .then(({ data }) => setLeadOptions((data ?? []) as { id: string; name: string; kind: string | null }[]))
+  }, [isEvent])
+  const leadTarget = v.leadId || v.bizId
 
   // Frozen vendors (expired licence or insurance) cannot be newly assigned; the database enforces this too.
   const vendorOptions = vendors.filter((x) => !x.licBad || x.id === existing?.vendorId).map((x) => ({ value: x.id, label: x.licBad ? `${x.name} (מוקפא)` : x.name }))
@@ -96,13 +108,32 @@ function TaskForm({ editId, preset }: { editId: string | null; preset: Record<st
     const e: Errors = {}
     if (!v.date) e.date = REQUIRED
     if (!v.time) e.time = REQUIRED
-    if (!v.clientId) e.clientId = 'בחרי לקוח/ה'
+    if (!v.clientId && !leadTarget) e.clientId = isEvent ? 'בחרי לקוח/ה, ליד או פיתוח עסקי' : 'בחרי לקוח/ה'
     if (!v.task.trim()) e.task = REQUIRED
-    if (!v.regionId) e.regionId = 'בחרי אזור'
+    if (!leadTarget && !v.regionId) e.regionId = 'בחרי אזור'
     if (v.checkedOut && !v.checkedIn) e.checkedIn = 'הזיני גם שעת כניסה'
     if (v.checkedIn && v.checkedOut && v.checkedOut <= v.checkedIn) e.checkedOut = 'שעת היציאה חייבת להיות אחרי הכניסה'
     setErr(e)
     if (Object.keys(e).length) return
+    if (isEvent && leadTarget) {
+      // Lead / business-development event: the real date and hour go on that
+      // record, its status becomes "קבענו פגישה", and the calendar shows it.
+      const when = new Date(`${v.date}T${v.time}:00`)
+      const { error } = await supabase.from('leads').update({
+        follow_up_on: v.date, follow_up_at: when.toISOString(), status: 'scheduled', next_step: v.task.trim(),
+      }).eq('id', leadTarget)
+      if (error) { notify('האירוע לא נשמר, נסי שוב'); return }
+      void supabase.from('lead_activity').insert({
+        lead_id: leadTarget, kind: 'scheduled', title: v.task.trim(),
+        happened_at: new Date().toISOString(), scheduled_for: when.toISOString(),
+        external_id: `event:${leadTarget}:${when.toISOString()}`,
+      })
+      const name = leadOptions.find((l) => l.id === leadTarget)?.name ?? ''
+      notify(`האירוע נוסף ליומן: ${name}, ${formatDM(parseISO(v.date))} בשעה ${v.time}`)
+      reload()
+      closeForm()
+      return
+    }
     const ok = await saveTask(editId, { clientId: v.clientId, date: v.date, time: v.time, title: v.task.trim(), regionId: Number(v.regionId), staffId: v.staffId, vendorId: v.vendorId, status: v.status, checkedIn: v.checkedIn, checkedOut: v.checkedOut, location: v.location.trim() || existing?.location ? v.location : undefined })
     if (!ok) return
     const region = regions.find((r) => r.id === Number(v.regionId))
@@ -112,19 +143,21 @@ function TaskForm({ editId, preset }: { editId: string | null; preset: Record<st
   }
 
   return (
-    <FormShell title={editId ? 'עריכת משימה' : 'משימה חדשה'} onSubmit={submit} submitLabel={editId ? 'שמירה' : 'הוספת משימה'}>
-      <TextField label="למתי צריך לבצע (תאריך)" type="date" value={v.date} onChange={(e) => set('date')(e.target.value)} error={err.date} hint="ברירת המחדל: היום" />
-      <TextField label="שעה" type="time" value={v.time} onChange={(e) => set('time')(e.target.value)} error={err.time} hint={editId ? undefined : 'מולאה לפי השעה עכשיו, אפשר לשנות'} />
+    <FormShell title={editId ? 'עריכת משימה' : isEvent ? 'אירוע חדש' : 'משימה חדשה'} onSubmit={submit} submitLabel={editId ? 'שמירה' : isEvent ? 'הוספת אירוע' : 'הוספת משימה'}>
+      <TextField label="תאריך" type="date" value={v.date} onChange={(e) => set('date')(e.target.value)} error={err.date} hint="ברירת המחדל: היום" />
+      <TextField label="שעה" type="time" value={v.time} onChange={(e) => set('time')(e.target.value)} error={err.time} hint={editId ? undefined : 'השעה האמיתית של הפגישה'} />
       <div className="full"><TextField label="איפה הפגישה" value={v.location} onChange={(e) => set('location')(e.target.value)} placeholder="בבית" hint="אם לא כותבים, הפגישה בבית הלקוח/ה" /></div>
-      <div className="full"><SelectField label="לקוח/ה" value={v.clientId} onChange={pickClient} options={clients.map((c) => ({ value: c.id, label: c.name }))} placeholder="בחרי לקוח/ה" error={err.clientId} /></div>
-      <div className="full"><TextField label="משימה" value={v.task} onChange={(e) => set('task')(e.target.value)} error={err.task} placeholder="למשל: ליווי לרופא + מרשמים" /></div>
+      <div className="full"><SelectField label="לקוח/ה" value={v.clientId} onChange={(id) => { pickClient(id); if (id) setV((s) => ({ ...s, leadId: '', bizId: '' })) }} options={clients.map((c) => ({ value: c.id, label: c.name }))} placeholder="בחרי לקוח/ה" error={err.clientId} /></div>
+      <div className="full"><TextField label={isEvent ? 'מה האירוע' : 'משימה'} value={v.task} onChange={(e) => set('task')(e.target.value)} error={err.task} placeholder="למשל: ליווי לרופא + מרשמים" /></div>
       <SelectField label="מלווה/ת" value={v.staffId} onChange={set('staffId')} options={assignable.map((s) => ({ value: s.id, label: s.name }))} placeholder="ללא מלווה/ת" />
       <SelectField label="ספק" value={v.vendorId} onChange={set('vendorId')} options={vendorOptions} placeholder="ללא ספק" />
-      <SelectField label="אזור" value={v.regionId} onChange={set('regionId')} options={regions.map((r) => ({ value: String(r.id), label: r.name }))} placeholder="בחרי אזור" error={err.regionId} />
+      {isEvent && <SelectField label="ליד" value={v.leadId} onChange={(id) => setV((s) => ({ ...s, leadId: id, bizId: id ? '' : s.bizId, clientId: id ? '' : s.clientId }))} options={leadOptions.filter((l) => l.kind !== 'partner').map((l) => ({ value: l.id, label: l.name }))} placeholder="ללא ליד" />}
+      {isEvent && <SelectField label="פיתוח עסקי" value={v.bizId} onChange={(id) => setV((s) => ({ ...s, bizId: id, leadId: id ? '' : s.leadId, clientId: id ? '' : s.clientId }))} options={leadOptions.filter((l) => l.kind === 'partner').map((l) => ({ value: l.id, label: l.name }))} placeholder="ללא פיתוח עסקי" />}
+      {!leadTarget && <SelectField label="אזור" value={v.regionId} onChange={set('regionId')} options={regions.map((r) => ({ value: String(r.id), label: r.name }))} placeholder="בחרי אזור" error={err.regionId} />}
       {editId && <SelectField label="סטטוס" value={v.status} onChange={set('status')} options={TASK_STATUSES} />}
       {editId && <TextField label="שעת כניסה בפועל" type="time" value={v.checkedIn} onChange={(e) => set('checkedIn')(e.target.value)} error={err.checkedIn} hint="לתיקון ידני אם המלווה/ת לא דיווח/ה" />}
       {editId && <TextField label="שעת יציאה בפועל" type="time" value={v.checkedOut} onChange={(e) => set('checkedOut')(e.target.value)} error={err.checkedOut} />}
-      {!v.staffId && !v.vendorId && <div className="full notice">בלי מלווה/ת או ספק המשימה תופיע כ"ללא שיבוץ" ותחכה לשיבוץ.</div>}
+      {!leadTarget && !v.staffId && !v.vendorId && <div className="full notice">בלי מלווה/ת או ספק האירוע יופיע כ"ללא שיבוץ" ויחכה לשיבוץ.</div>}
     </FormShell>
   )
 }
