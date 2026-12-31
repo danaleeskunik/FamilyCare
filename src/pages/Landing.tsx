@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import LeadForm from '../components/LeadForm'
 import { ACCESS, CONTACT, mailHref, telHref, waHref } from '../lib/contact'
 import { SERVICES } from '../data/services'
-import { ContactBtn, FloatingContact, Ico, LpFooter, LpNav, delay, logo, type IconName, useReveal } from '../components/LandingChrome'
+import { ContactBtn, FloatingContact, Ico, LpFooter, LpNav, delay, type IconName, useReveal } from '../components/LandingChrome'
 
 
 const ABOUT: { icon: IconName; title: string; text: string }[] = [
@@ -47,13 +47,6 @@ const PLANS: { name: string; tone: string; lines: string[] }[] = [
 
 const AREA = 'גוש דן והשרון'
 
-/** The four things parents look for, shown at the top of the page. */
-const HERO_VALUES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'home', title: 'עצמאות', text: 'בבית שלכם. בקצב שלכם' },
-  { icon: 'chat', title: 'מישהו לשוחח איתו', text: 'אתם לא לבד' },
-  { icon: 'heart', title: 'איכות חיים', text: 'קפה, סידורים, תרבות' },
-  { icon: 'shield', title: 'ביטחון אישי', text: 'מלווה קבועה, בית בטוח' },
-]
 
 const FAQ = [
   { q: 'איך מתחילים?', a: 'קובעים פגישת הערכה בבית ההורים, בחינם ובלי התחייבות. נציג שלנו פותח תיק אישי ומתאים מלווה, ומשם ממשיכים בקצב שנוח לכם.' },
@@ -170,31 +163,41 @@ export default function Landing() {
       <LpNav />
 
       <main id="main" tabIndex={-1}>
-      <header id="top" className="lp-hero">
-        <div className="lp-wrap lp-hero-in">
-          <div className="lp-hero-text">
-            <img className="lp-hero-logo reveal" src={logo('logo-white.png')} alt="Family Care — always with you" width={300} height={98} />
-            <h1 className="reveal" style={delay(80)}>מועדון קונסיירז' פרטי למשפחה<br />והגיל השלישי</h1>
-            <p className="lp-sub reveal" style={delay(160)}>
-              <strong>מלווה אישית קבועה</strong> שמגיעה לפגישות לפי תוכנית שקבעתם ומטפלת בכל מה שצריך
-            </p>
-            <ul className="lp-areas values reveal" style={delay(200)} aria-label="מה ההורים מקבלים">
-              {HERO_VALUES.map((v) => <li key={v.title}><Ico name={v.icon} size={28} /><b>{v.title}</b><small>{v.text}</small></li>)}
-            </ul>
-            <div className="lp-cta reveal" style={delay(240)}>
-              <a className="lp-btn primary" href="#contact">צרו קשר <Ico name="arrow" size={20} /></a>
-              <a className="lp-btn ghost" href="#services">מה כלול במועדון</a>
-            </div>
-            <ul className="lp-trust reveal" style={delay(320)}>
-              <li><Ico name="check" size={18} /> מלווה אישית קבועה למשפחה</li>
-              <li><Ico name="check" size={18} /> אחריות מלאה ושקיפות עבורכם</li>
-              <li><Ico name="check" size={18} /> פגישות קבועות לפי המסלול שבחרתם</li>
+      <header id="top" className="lp-hero lp-hero-banner">
+        <div className="lp-banner">
+          <div className="lp-banner-text">
+            <h1 className="reveal">ההורים נהנים מהחיים<br /><span>והמשפחה רגועה</span></h1>
+            <p className="lp-banner-values reveal" style={delay(80)}>עצמאות | איכות חיים | בטחון אישי</p>
+            <p className="lp-banner-line reveal" style={delay(140)}>ההורים גרים בביתם — ונחת למשפחה</p>
+            <p className="lp-banner-line strong reveal" style={delay(200)}>אנחנו תמיד איתכם — יש עם מי לדבר</p>
+            <a className="lp-banner-wa reveal" style={delay(260)} href={waHref ?? undefined} target="_blank" rel="noopener noreferrer">WhatsApp&nbsp;&nbsp;<span dir="ltr">054-9995858</span></a>
+          </div>
+          <img className="lp-banner-photo" src="/brand/dana-mother.jpg" alt="מלווה אישית עם אמא בביתה, שתיהן מחייכות" width={652} height={748} />
+        </div>
+      </header>
+
+      <section className="lp-for" aria-label="להורים ולילדים">
+        <div className="lp-wrap lp-for-grid">
+          <div className="lp-for-card reveal">
+            <h2>להורים</h2>
+            <ul>
+              <li><Ico name="check" size={20} /> התוכנית שלכם — בקצב שלכם</li>
+              <li><Ico name="check" size={20} /> זמן ביחד — קודם כול</li>
+              <li><Ico name="check" size={20} /> עצמאות ואיכות חיים בבית המוכר</li>
+              <li><Ico name="check" size={20} /> ביטחון אישי — אנחנו איתכם</li>
             </ul>
           </div>
-
+          <div className="lp-for-card reveal" style={delay(100)}>
+            <h2>לילדים</h2>
+            <ul>
+              <li><Ico name="check" size={20} /> מלווה אישית קבועה שמכירה את ההורים</li>
+              <li><Ico name="check" size={20} /> סיכום כתוב אחרי כל ביקור</li>
+              <li><Ico name="check" size={20} /> הכול במקום אחד — בית | רפואי | דיגיטל</li>
+              <li><Ico name="check" size={20} /> הסידורים עלינו — אתם נהנים ביחד</li>
+            </ul>
+          </div>
         </div>
-        <a className="lp-scroll" href="#about"><span>גללו כדי לראות עוד</span><Ico name="down" size={22} /></a>
-      </header>
+      </section>
 
       <Section id="about" tone="white" title="אודות Family Care" lead="מועדון יוקרה לעצמאות ואיכות חיים, עם שירותי קונסיירז' אישיים למשפחה, הכול במקום אחד.">
         <div className="lp-grid four">
