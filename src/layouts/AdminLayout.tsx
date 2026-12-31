@@ -7,7 +7,7 @@ import { useAuth } from '../store/AuthStore'
 
 const TABS = [
   { id: 'board', to: '/admin', label: 'לוח היום', end: true },
-  { id: 'schedule', to: '/admin/schedule', label: 'תכנית שבועית' },
+  { id: 'schedule', to: '/admin/schedule', label: 'יומן' },
   { id: 'todos', to: '/admin/todos', label: 'משימות לטיפול' },
   { id: 'clients', to: '/admin/clients', label: 'לקוחות' },
   { id: 'staff', to: '/admin/staff', label: 'מלווים' },
