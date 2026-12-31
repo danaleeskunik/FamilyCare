@@ -259,14 +259,16 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
           <textarea ref={notesRef} className="lead-free" placeholder="לדוגמה: הבת גרה ברמת השרון, האם בת 82 גרה לבד בהרצליה, רוצים פעמיים בשבוע, האם מסכימה, מחיר נתאם בפגישה…" aria-label={`מלל חופשי מהשיחה עם ${lead.name}`} value={notes} onChange={(e) => change(e.target.value)} onBlur={() => void flush()} />
           <div className="lead-card-actions">
             <Button onClick={() => void saveAll()}>שמור עדכון</Button>
-            <button type="button" className="lead-pill big" aria-expanded={showFollow} onClick={() => setShowFollow(!showFollow)}>תאריך ▾</button>
-            <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => {
-              const status = e.target.value as Status
-              onUpdate(lead.id, { status })
-              if (status === 'joined') onOpenClient?.({ ...lead, extras })
-            }}>
-              {STATUSES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
-            </select>
+            <span className="date-status-unit">
+              <button type="button" className="lead-pill big" aria-expanded={showFollow} onClick={() => setShowFollow(!showFollow)}>תאריך ▾</button>
+              <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => {
+                const status = e.target.value as Status
+                onUpdate(lead.id, { status })
+                if (status === 'joined') onOpenClient?.({ ...lead, extras })
+              }}>
+                {STATUSES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+              </select>
+            </span>
             <StageUnit lead={lead}/>
             {onTransferStaff && <button type="button" className="lead-pill big transfer-far-left" onClick={() => onTransferStaff({ ...lead, name: name.trim() || lead.name, phone: phone.trim() || lead.phone, notes, extras })}>העברה למלווים</button>}
             <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : ago(lead.updatedAt)}</span>
