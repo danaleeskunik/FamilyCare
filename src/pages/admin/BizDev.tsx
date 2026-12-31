@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Callout, Card, CardHead, Empty, Icon, Ltr } from '../../components/ui'
+import { Button, Callout, Card, CardHead, Empty, Ltr } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { BIZ_SEEDS, CALL_BLOCKS, PRIORITY_LABEL, priorityOf, priorityScore, type Priority } from '../../data/bizSeeds'
 import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, ownerOf, type Owner, type OwnerFilter } from '../../components/OwnerAssign'
@@ -569,20 +569,25 @@ function FieldGrid({ f, onChange, onBlurSave }: {
   )
 }
 
-/** Bottom row (Alon 31.12.2026): date, and stage selection to its left. */
+/** Bottom bar (Alon 31.12.2026 mockup): date + stage as one joined unit,
+ *  one heading above, overdue as a small tag instead of a red box. */
 function DateStage({ f, onChange }: { f: Fields; onChange: (f: Fields) => void }) {
   const stages = STATUSES.filter((x) => x.value !== 'joined' && x.value !== 'not_relevant')
   const opts = stages.some((x) => x.value === f.status) ? stages : [...stages, { value: f.status, label: statusLabel(f.status) }]
+  const traffic = trafficOf(f)
   return (
-    <span className="biz-date-stage">
-      <label className="card-meta">תאריך
-        <input className={`input biz-follow-input ${trafficOf(f)}`} type="datetime-local" dir="ltr" aria-label="תאריך ושעה להמשך טיפול" value={f.follow_up_at}
-          onChange={(e) => onChange({ ...f, follow_up_at: e.target.value, follow_up_on: e.target.value.slice(0, 10) })} /></label>
-      <label className="card-meta">בחירת שלב — לאיזה שלב עוברים
-        <select className="input biz-stage-select" aria-label="בחירת שלב" value={f.status} onChange={(e) => onChange({ ...f, status: e.target.value as EffStatus })}>
+    <div className="biz-bb-group">
+      <span className="biz-bb-label">המשך טיפול — תאריך ושלב</span>
+      <span className="biz-date-stage">
+        <input className="biz-follow-input" type="datetime-local" dir="ltr" aria-label="תאריך ושעה להמשך טיפול" value={f.follow_up_at}
+          onChange={(e) => onChange({ ...f, follow_up_at: e.target.value, follow_up_on: e.target.value.slice(0, 10) })} />
+        {traffic === 'overdue' && <span className="biz-overdue-tag">באיחור</span>}
+        {traffic === 'today' && <span className="biz-today-tag">היום</span>}
+        <select className="biz-stage-select" aria-label="בחירת שלב" value={f.status} onChange={(e) => onChange({ ...f, status: e.target.value as EffStatus })}>
           {opts.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
-        </select></label>
-    </span>
+        </select>
+      </span>
+    </div>
   )
 }
 
@@ -668,22 +673,27 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
               return true
             }} />
           <FieldGrid f={f} onChange={(next) => { setF(next); setState('idle') }} onBlurSave={() => void save()} />
-          <div className="lead-card-foot">
-            <Button size="sm" onClick={() => void save()}>שמירת עריכה</Button>
-            {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
-            {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={onToggle}>צמצום</Button>}
-            <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : 'נשמר גם ביציאה מהשדה'}</span>
-            <span className="biz-bottom-left">
-              <DateStage f={f} onChange={(next) => { setF(next); void save(next) }} />
-              <FinishSection f={f} onChange={(next) => { setF(next); void save(next) }} />
-            </span>
+          <div className="biz-bottombar">
+            <div className="biz-bb-group biz-bb-actions">
+              <span className="biz-bb-label" aria-hidden="true">&nbsp;</span>
+              <span className="biz-bb-row">
+                <Button className="biz-bb-btn" onClick={() => void save()}>שמירת עריכה</Button>
+                {due && <a className="biz-bb-wa" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
+                {f.status === 'not_relevant' && <Button className="biz-bb-btn" variant="secondary" onClick={onToggle}>צמצום</Button>}
+              </span>
+              <span className="biz-bb-note">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : 'נשמר גם ביציאה מהשדה'}</span>
+            </div>
+            <DateStage f={f} onChange={(next) => { setF(next); void save(next) }} />
+            <FinishSection f={f} onChange={(next) => { setF(next); void save(next) }} />
+          </div>
+          <div className="biz-delete-row">
             {confirming ? (
               <span className="lead-confirm">
                 <Button size="sm" variant="danger" onClick={() => onDelete(row.id)}>מחיקה</Button>
                 <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>ביטול</Button>
               </span>
             ) : (
-              <button type="button" className="icon-btn danger" aria-label={`מחיקת ${f.name}`} title="מחיקה" onClick={() => setConfirming(true)}><Icon name="trash" size={18} /></button>
+              <button type="button" className="biz-delete-link" aria-label={`מחיקת ${f.name}`} onClick={() => setConfirming(true)}>מחיקת כרטיס</button>
             )}
           </div>
         </>
@@ -789,13 +799,12 @@ function FinishSection({ f, onChange }: { f: Fields; onChange: (f: Fields) => vo
     setMsg(dup ? 'כבר קיים כספק, סומן ✓' : 'הוכנס כספק ✓')
   }
   return (
-    <section className="biz-finish" aria-label="סיום תהליך">
-      <h4 className="biz-timeline-head">סיום תהליך</h4>
+    <section className="biz-bb-group biz-finish" aria-label="סיום תהליך">
+      <span className="biz-bb-label">סיום תהליך</span>
       {!finished && (
-        <div className="biz-finish-row">
-          <span className="card-meta">הסתיים התהליך?</span>
-          <Button size="sm" onClick={() => finish(true)}>מתאים ✓</Button>
-          <Button size="sm" variant="danger" onClick={() => finish(false)}>לא מתאים</Button>
+        <div className="biz-bb-row">
+          <button type="button" className="biz-bb-btn biz-fit" onClick={() => finish(true)}>✓ מתאים</button>
+          <button type="button" className="biz-bb-btn biz-unfit" onClick={() => finish(false)}>לא מתאים</button>
         </div>
       )}
       {f.status === 'not_relevant' && (
