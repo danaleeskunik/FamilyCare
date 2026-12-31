@@ -40,7 +40,17 @@ const ORG_TYPES = ['עורכי דין', 'ביטוח', 'בתי אבות / דיו�
  *  record (org_type / name / area / audience / notes); nothing is rewritten. */
 const FAMILIES = ['עורכי דין', 'ביטוח', 'בתי אבות / דיור מוגן', 'יועצי גיל שלישי', 'רופאים', 'משרדי משפחות / נאמנות', 'קהילה ומועדונים', 'מעסיקים וארגונים', 'אחרים'] as const
 type Family = (typeof FAMILIES)[number]
+/** Discipline-cube values (org_type) belong to these families, so a new
+ *  entity picked by discipline also lands under the right family filter. */
+const DISC_FAMILY: Record<string, Family> = {
+  'עו״ד': 'עורכי דין', 'עובד סוציאלי': 'יועצי גיל שלישי', 'גרונטולוג/ית': 'יועצי גיל שלישי',
+  'יועץ/ת גיל שלישי': 'יועצי גיל שלישי', 'רופא/ה': 'רופאים',
+  'Family Office': 'משרדי משפחות / נאמנות', 'ביטוח־פנסיה': 'ביטוח',
+  'דיור מוגן': 'בתי אבות / דיור מוגן', 'קהילה ומועדונים': 'קהילה ומועדונים',
+  'מעסיקים וארגונים': 'מעסיקים וארגונים',
+}
 function familyOf(r: Row, f: Fields): Family {
+  if (DISC_FAMILY[f.org_type]) return DISC_FAMILY[f.org_type]
   if ((FAMILIES as readonly string[]).includes(f.org_type)) return f.org_type as Family
   if (f.org_type === 'דיור מוגן') return 'בתי אבות / דיור מוגן'
   if (f.org_type === 'פמילי אופיס') return 'משרדי משפחות / נאמנות'
@@ -486,7 +496,7 @@ export default function BizDev() {
       <Card flush>
         <CardHead title="גורם חדש"><span className="card-meta">שיחה או פגישה עם גורם רלוונטי. ממלאים מה שיש, לא חייבים הכול.</span></CardHead>
         <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 18px' }}>
-          <FieldGrid f={form} onChange={setForm} />
+          <FieldGrid f={form} onChange={setForm} isNew />
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}><DateStage f={form} onChange={setForm} /></div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Button type="submit" icon="plus" disabled={saving || !form.name.trim()}>שמירת גורם חדש</Button>
@@ -535,8 +545,8 @@ export default function BizDev() {
 }
 
 /** All call fields, shared by the add form and each card's edit section. */
-function FieldGrid({ f, onChange, onBlurSave }: {
-  f: Fields; onChange: (f: Fields) => void; onBlurSave?: () => void
+function FieldGrid({ f, onChange, onBlurSave, isNew }: {
+  f: Fields; onChange: (f: Fields) => void; onBlurSave?: () => void; isNew?: boolean
 }) {
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => onChange({ ...f, [k]: e.target.value })
   const setExtra = (k: ExtraKey) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...f, extras: { ...f.extras, [k]: e.target.value } })
@@ -555,8 +565,8 @@ function FieldGrid({ f, onChange, onBlurSave }: {
           <input className="input" placeholder="מייל" aria-label="מייל" inputMode="email" dir="ltr" value={f.email} onChange={set('email')} /></label>
         <label className="card-meta">אתר
           <input className="input" placeholder="קישור לאתר" aria-label="אתר" dir="ltr" value={f.extras.website} onChange={setExtra('website')} /></label>
-        <label className="card-meta">סוג גורם
-          <select className="input" aria-label="סוג גורם" value={f.org_type} onChange={set('org_type')}>{[...ORG_TYPES, ...(ORG_TYPES.includes(f.org_type) ? [] : [f.org_type])].map((t) => <option key={t}>{t}</option>)}</select></label>
+        {!isNew && <label className="card-meta">סוג גורם
+          <select className="input" aria-label="סוג גורם" value={f.org_type} onChange={set('org_type')}>{[...ORG_TYPES, ...(ORG_TYPES.includes(f.org_type) ? [] : [f.org_type])].map((t) => <option key={t}>{t}</option>)}</select></label>}
         <label className="card-meta">אזור
           <input className="input" placeholder="אזור / עיר" aria-label="אזור" value={f.area} onChange={set('area')} /></label>
         <label className="card-meta">מי קהל היעד שלו
@@ -564,6 +574,7 @@ function FieldGrid({ f, onChange, onBlurSave }: {
         <label className="card-meta">תאריך שיחה
           <input className="input" type="date" dir="ltr" aria-label="תאריך שיחה" value={f.contact_date} onChange={set('contact_date')} /></label>
       </div>
+      {isNew && <DisciplinePicker value={f.org_type} onChange={(v) => onChange({ ...f, org_type: v })} />}
       <label className="card-meta">תוכן השיחה / תיאור — מלל חופשי, בלי הגבלת מקום
         <textarea className="lead-free" rows={4} placeholder="מה דובר, מה חשוב לזכור על הגורם" aria-label="תוכן השיחה" value={f.notes} onChange={set('notes')} /></label>
     </div>
@@ -618,6 +629,28 @@ const DISC_CLASS: Record<string, string> = {
   'ביטוח־פנסיה': 'disc-ins', 'דיור מוגן': 'disc-home', 'קהילה ומועדונים': 'disc-community',
   'מעסיקים וארגונים': 'disc-org', 'לא ידוע': 'disc-unknown',
 }
+/** New-entity discipline picker (Alon 31.12.2026 approved mockup): one-tap
+ *  chips in the "גורם חדש" form + free text. Default is לא ידוע (stored as
+ *  מפנה, like the cube) and never blocks saving. */
+function DisciplinePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const cur = disciplineOf(value)
+  const [free, setFree] = useState(() => (DISCIPLINES.includes(cur) ? '' : cur))
+  return (
+    <div className="disc-picker" role="group" aria-label="מאיזו דיסציפלינה">
+      <div className="disc-picker-title">מאיזו דיסציפלינה? <span>← חדש</span></div>
+      <div className="disc-picker-chips">
+        {DISCIPLINES.map((d) => (
+          <button key={d} type="button" className={`disc-chip${cur === d ? ' selected' : ''}`} aria-pressed={cur === d}
+            onClick={() => { setFree(''); onChange(d === 'לא ידוע' ? 'מפנה' : d) }}>{d}</button>
+        ))}
+      </div>
+      <input className="input disc-picker-free" aria-label="דיסציפלינה אחרת, מלל חופשי" placeholder="אחר — מלל חופשי…"
+        value={free} onChange={(e) => { setFree(e.target.value); onChange(e.target.value.trim() || 'מפנה') }} />
+      <p className="disc-picker-note">לא נבחר? נשמר ״לא ידוע״ — לא חוסם שמירה.</p>
+    </div>
+  )
+}
+
 function DisciplineCube({ org, name, onPick }: { org: string; name: string; onPick: (v: string) => void }) {
   const cur = disciplineOf(org)
   const [editing, setEditing] = useState(false)

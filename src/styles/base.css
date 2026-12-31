@@ -707,6 +707,18 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .disc-save{font:inherit;font-size:14px;font-weight:800;border:0;border-radius:999px;padding:5px 16px;background:#0b6e7a;color:#fff;cursor:pointer}
 .disc-cancel{font:inherit;font-size:14px;font-weight:700;border:0;background:none;color:#667085;cursor:pointer;padding:5px 4px}
 
+/* New-entity discipline picker (Alon 31.12.2026 approved mockup) */
+.disc-picker{background:#eef6f3;border:1.5px solid #0b6e7a;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.disc-picker-title{font-size:17px;font-weight:800;color:#0b5560}
+.disc-picker-title span{color:#0b6e7a}
+.disc-picker-chips{display:flex;flex-wrap:wrap;gap:8px}
+.disc-chip{font:inherit;font-size:15px;font-weight:700;border:1.5px solid #9fc6cc;border-radius:999px;padding:6px 16px;background:#fff;color:#14312e;cursor:pointer;min-height:40px}
+.disc-chip:hover{border-color:#0b6e7a}
+.disc-chip.selected{background:#0b6e7a;border-color:#0b6e7a;color:#fff}
+.disc-chip:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.disc-picker-free{width:100%}
+.disc-picker-note{margin:0;font-size:14px;color:#667085}
+
 /* Expand/close focus mode (Alon 31.12.2026, mockup v2 approved): הרחבה pill
    in the list, dark סגור on the open entity, full-width close bar at the
    bottom. No caption under the entity name; status appears once. */
