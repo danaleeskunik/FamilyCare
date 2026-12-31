@@ -555,7 +555,7 @@ function FieldGrid({ f, onChange, onBlurSave }: {
         <label className="card-meta">אתר
           <input className="input" placeholder="קישור לאתר" aria-label="אתר" dir="ltr" value={f.extras.website} onChange={setExtra('website')} /></label>
         <label className="card-meta">סוג גורם
-          <select className="input" aria-label="סוג גורם" value={f.org_type} onChange={set('org_type')}>{ORG_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <select className="input" aria-label="סוג גורם" value={f.org_type} onChange={set('org_type')}>{[...ORG_TYPES, ...(ORG_TYPES.includes(f.org_type) ? [] : [f.org_type])].map((t) => <option key={t}>{t}</option>)}</select></label>
         <label className="card-meta">אזור
           <input className="input" placeholder="אזור / עיר" aria-label="אזור" value={f.area} onChange={set('area')} /></label>
         <label className="card-meta">מי קהל היעד שלו
@@ -591,6 +591,58 @@ function DateStage({ f, onChange }: { f: Fields; onChange: (f: Fields) => void }
   )
 }
 
+/** Discipline cube (Alon 31.12.2026 approved mockup): small cube immediately
+ *  left of the entity name on every bizdev card, showing which discipline
+ *  they come from. Value lives in the existing org_type field; empty /
+ *  מפנה / אחר shows לא ידוע (never guessed from the name). Click to edit:
+ *  pick a discipline or free text, saves at once. */
+const DISCIPLINES = ['עו״ד', 'עו״ס', 'גרונטולוג/ית', 'יועץ/ת גיל שלישי', 'רופא/ה', 'Family Office', 'ביטוח־פנסיה', 'דיור מוגן', 'קהילה ומועדונים', 'מעסיקים וארגונים', 'לא ידוע']
+const DISC_FROM_ORG: Record<string, string> = {
+  'עורכי דין': 'עו״ד', 'רופאים': 'רופא/ה', 'יועצי גיל שלישי': 'יועץ/ת גיל שלישי',
+  'משרדי משפחות / נאמנות': 'Family Office', 'פמילי אופיס': 'Family Office',
+  'ביטוח': 'ביטוח־פנסיה', 'בתי אבות / דיור מוגן': 'דיור מוגן', 'דיור מוגן': 'דיור מוגן',
+  'קהילה ומועדונים': 'קהילה ומועדונים', 'קהילה': 'קהילה ומועדונים', 'קאנטרי': 'קהילה ומועדונים',
+  'עירייה': 'קהילה ומועדונים', 'מעסיקים וארגונים': 'מעסיקים וארגונים', 'מעסיק': 'מעסיקים וארגונים',
+}
+const disciplineOf = (org: string) => {
+  const t = (org || '').trim()
+  if (!t || t === 'מפנה' || t === 'אחר' || t === 'אחרים') return 'לא ידוע'
+  return DISC_FROM_ORG[t] ?? t
+}
+const DISC_CLASS: Record<string, string> = {
+  'עו״ד': 'disc-law', 'עו״ס': 'disc-social', 'גרונטולוג/ית': 'disc-social',
+  'יועץ/ת גיל שלישי': 'disc-advice', 'רופא/ה': 'disc-health', 'Family Office': 'disc-fo',
+  'ביטוח־פנסיה': 'disc-ins', 'דיור מוגן': 'disc-home', 'קהילה ומועדונים': 'disc-community',
+  'מעסיקים וארגונים': 'disc-org', 'לא ידוע': 'disc-unknown',
+}
+function DisciplineCube({ org, name, onPick }: { org: string; name: string; onPick: (v: string) => void }) {
+  const cur = disciplineOf(org)
+  const [editing, setEditing] = useState(false)
+  const [pick, setPick] = useState(cur)
+  const [free, setFree] = useState('')
+  const openEdit = () => { setPick(DISCIPLINES.includes(cur) ? cur : 'אחר'); setFree(DISCIPLINES.includes(cur) ? '' : cur); setEditing(true) }
+  const commit = () => {
+    const v = pick === 'אחר' ? free.trim() : pick
+    setEditing(false)
+    if (v && v !== cur) onPick(v === 'לא ידוע' ? 'מפנה' : v)
+  }
+  if (!editing) return (
+    <button type="button" className={`disc-cube ${DISC_CLASS[cur] ?? 'disc-custom'}`} title="תחום / דיסציפלינה — לחיצה לעריכה"
+      aria-label={`תחום של ${name}: ${cur}. לחיצה לעריכה`} onClick={openEdit}>{cur} <span aria-hidden>▾</span></button>
+  )
+  return (
+    <span className="disc-edit">
+      <select className="disc-select" aria-label={`תחום של ${name}`} value={pick} onChange={(e) => setPick(e.target.value)} autoFocus>
+        {DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}
+        <option value="אחר">אחר (מלל חופשי)</option>
+      </select>
+      {pick === 'אחר' && <input className="disc-free" aria-label="תחום אחר" placeholder="תחום אחר" value={free} onChange={(e) => setFree(e.target.value)} />}
+      <button type="button" className="disc-save" onClick={commit}>שמור</button>
+      <button type="button" className="disc-cancel" onClick={() => setEditing(false)}>ביטול</button>
+    </span>
+  )
+}
+
 function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, onDelete, onSetOwner, onAddActivity }: {
   row: Row; family: Family; acts: Activity[]; activityMissing: boolean; open: boolean; onToggle: () => void
   onSave: (id: string, f: Fields) => Promise<boolean>; onDelete: (id: string) => void; onSetOwner: (id: string, owner: Owner) => void
@@ -620,6 +672,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
       <article id={`lead-${row.id}`} className={`lead lead-card ${ok ? 'tone-after biz-joined-row' : 'tone-irrelevant'} lead-irrelevant-row`}>
         <span className={`lead-badge ${f.status}`}>{ok ? 'ספק' : 'לא רלוונטי'}</span>
         <strong className="lead-irrelevant-name">{f.name}</strong>
+        <DisciplineCube org={f.org_type} name={f.name} onPick={(v) => { const next = { ...f, org_type: v }; setF(next); void save(next) }} />
         <span className="lead-irrelevant-reason">{ok && f.extras.vendor ? `הוכנס כספק ✓ · ${f.extras.vendor}` : history}{reason.trim() && !ok ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
         <span className="lead-irrelevant-actions">
@@ -634,6 +687,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
       <div className="lead-card-head biz-card-head">
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
         <strong className="lead-name">{f.name}</strong>
+        <DisciplineCube org={f.org_type} name={f.name} onPick={(v) => { const next = { ...f, org_type: v }; setF(next); void save(next) }} />
         <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
         <span className={`stage-unit u-${traffic==='overdue'?'red':traffic==='today'?'orange':traffic==='future'?'green':'gray'}`} dir="rtl">
           <span>{f.follow_up_at || f.follow_up_on ? fmtWhen(f.follow_up_at || `${f.follow_up_on}T09:00`) : 'בלי תאריך'}{traffic === 'overdue' ? ' · באיחור' : traffic === 'today' ? ' · היום' : ''}</span><span>|</span><strong>{statusLabel(f.status)}</strong><span className="stage-dot"/>
