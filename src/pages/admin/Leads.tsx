@@ -9,6 +9,10 @@ import { OwnerChip, OwnerControl, OwnerFilterChips, nextOwner, ownerCounts, owne
 import { dueInputStyle, dueLabel, duePillStyle, dueRank, dueState, ensureFollowUpTodos, waReminderHref } from '../../lib/followUp'
 
 type Status = 'new' | 'talked' | 'scheduled' | 'joined' | 'not_relevant'
+type Stage='new'|'scheduled_call'|'talked'|'scheduled_meeting'|'met'|'companion_intro'|'joined'
+const STAGES:{value:Stage;label:string;future?:boolean}[]=[{value:'new',label:'חדש'},{value:'scheduled_call',label:'קבענו לדבר',future:true},{value:'talked',label:'דיברנו'},{value:'scheduled_meeting',label:'קבענו להפגש',future:true},{value:'met',label:'נפגשנו'},{value:'companion_intro',label:'פגישת הכרות מלווה',future:true},{value:'joined',label:'לקוח'}]
+const stageStatus=(st:Stage):Status=>st==='new'?'new':st==='talked'||st==='met'?'talked':st==='joined'?'joined':'scheduled'
+const stageOf=(l:{status:Status;stage?:Stage}):Stage=>l.stage??(l.status==='scheduled'?'scheduled_call':l.status==='talked'?'talked':l.status==='joined'?'joined':'new')
 type Kind = 'client' | 'partner'
 
 /** Opening-call fields. Names match the new-client form / intake questionnaire where possible,
@@ -49,18 +53,18 @@ function leadPayload(x: Extras, base: string, colsMissing: boolean, newMissing: 
   }
 }
 
-type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; lostReason: string; owner: Owner; extras: Extras }
-type Patch = Partial<{ status: Status; follow_up_on: string | null; lost_reason: string | null }>
+type Lead = { id: string; name: string; phone: string | null; email: string | null; source: string; status: Status; notes: string; createdAt: string; updatedAt: string; utmSource: string | null; utmCampaign: string | null; heardFrom: string | null; referrer: string | null; kind: Kind; followUpOn: string | null; followUpAt?: string | null; stage?: Stage; lostReason: string; owner: Owner; extras: Extras }
+type Patch = Partial<{ status: Status; follow_up_on: string | null; follow_up_at: string | null; lost_reason: string | null; stage: Stage }>
 
 const STATUSES: { value: Status; label: string }[] = [
   { value: 'new', label: 'חדש' },
-  { value: 'talked', label: 'דיברנו' },
-  { value: 'scheduled', label: 'קבענו לדבר' },
+  { value: 'scheduled', label: 'קבענו לדבר / להפגש' },
+  { value: 'talked', label: 'דיברנו / נפגשנו' },
   { value: 'joined', label: 'לקוח' },
   { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
 
-type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; lost_reason?: string | null; roy?: boolean | null; owner?: string | null } & Partial<Record<ExtraKey, string | null>>
+type Row = { id: string; name: string; phone: string | null; email?: string | null; source?: string; status: Status; notes: string; created_at: string; updated_at: string; utm_source?: string | null; utm_campaign?: string | null; heard_from?: string | null; referrer?: string | null; kind?: Kind; follow_up_on?: string | null; follow_up_at?: string | null; lost_reason?: string | null; roy?: boolean | null; owner?: string | null } & Partial<Record<ExtraKey, string | null>>
 const fromRow = (r: Row): Lead => {
   // Extras may be packed as labelled lines in notes (before migration 0050 runs):
   // parse them back into fields and keep only the free conversation text in notes.
@@ -76,7 +80,7 @@ const fromRow = (r: Row): Lead => {
   return {
     id: r.id, name: r.name, phone: r.phone, email: r.email ?? null, source: r.source ?? 'manual', status: r.status, notes: kept.join('\n').trim(),
     createdAt: r.created_at, updatedAt: r.updated_at, utmSource: r.utm_source ?? null, utmCampaign: r.utm_campaign ?? null,
-    heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, lostReason: r.lost_reason ?? '', owner: ownerOf(r),
+    heardFrom: r.heard_from ?? null, referrer: r.referrer ?? null, kind: r.kind ?? 'client', followUpOn: r.follow_up_on ?? null, followUpAt: r.follow_up_at ?? null, lostReason: r.lost_reason ?? '', owner: ownerOf(r),
     extras,
   }
 }
@@ -134,6 +138,8 @@ const TONE_HEADS: Record<Tone, string> = { before: 'לפני שיחה — לדב
 const isWhatsApp = (l: Lead) => /whatsapp/i.test(`${l.source} ${l.notes}`)
 const subtitleOf = (l: Lead) => l.notes.split('\n').map((x) => x.replace(/^מקור:\s*WhatsApp\.?\s*/i, '').trim()).find(Boolean) ?? ''
 const fmtDay = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : ''
+const fmtFull=(iso:string|null|undefined)=>{if(!iso)return 'בלי תאריך מעקב';const d=new Date(iso.length===10?iso+'T09:00:00':iso);return d.toLocaleString('he-IL',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+function StageUnit({lead}:{lead:Lead}){const st=STAGES.find(x=>x.value===stageOf(lead))!;const iso=lead.followUpAt||lead.followUpOn;const due=dueState(lead.followUpOn,lead.status);const tone=!iso?'gray':due==='overdue'?'red':due?'orange':'green';return <span className={`stage-unit u-${tone}`}><span className="stage-dot"/><strong>{st.label}</strong><span>|</span><span>{fmtFull(iso)}{due==='overdue'?' · באיחור':due?' · היום':''}</span></span>}
 
 function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransferStaff, onNotes, onExtras, onIdentity, onDelete }: {
   lead: Lead; autoOpen?: boolean; onUpdate: (id: string, p: Patch) => void; onOpenClient: ((l: Lead) => void) | null; onTransferStaff: ((l: Lead) => void) | null
@@ -151,6 +157,7 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
   const cardRef = useRef<HTMLElement>(null)
   useEffect(() => { if (autoOpen) { setExpanded(true); const timers = [100, 500, 1200].map((ms) => setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), ms)); return () => timers.forEach(clearTimeout) } }, [autoOpen])
   const [showFollow, setShowFollow] = useState(false)
+  const [showHistory,setShowHistory]=useState(false); const [history,setHistory]=useState<any[]>([]); const [pending,setPending]=useState<Stage|null>(null)
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dirty = useRef(false)
@@ -176,10 +183,10 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
     await onNotes(lead.id, notes, extras)
     setState('saved')
   }
-  const bookIntro = async () => {
-    const x = { ...extras, next_step: extras.next_step.trim() || 'פגישת הכרות חינם' }
-    setExtras(x); await onExtras(lead.id, x, notes); onUpdate(lead.id, { status: 'scheduled' })
-  }
+  const curStage=stageOf(lead); const curIdx=STAGES.findIndex(x=>x.value===curStage)
+  const applyStage=(st:Stage)=>{setPending(null);onUpdate(lead.id,{stage:st,status:stageStatus(st)});if(st==='joined')onOpenClient?.({...lead,extras})}
+  const chooseStage=(st:Stage)=>{const i=STAGES.findIndex(x=>x.value===st); if(st==='joined'||i>curIdx+1)setPending(st); else applyStage(st)}
+  const loadHistory=async()=>{setShowHistory(!showHistory); if(!showHistory){const {data}=await supabase.from('lead_activity').select('*').eq('lead_id',lead.id).order('happened_at',{ascending:false});setHistory(data??[])}}
 
   const change = (v: string) => {
     setNotes(v); latest.current = v; dirty.current = true; setState('idle')
@@ -230,7 +237,7 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
         <button type="button" className="lead-expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {lead.followUpOn ? `שיחה ${due ? 'היום' : ''} ${fmtDay(lead.followUpOn)}` : 'שיחה'} · {expanded ? 'סגור ▴' : 'הרחב ▾'}
         </button>
-        {due && <span style={duePillStyle}>{dueLabel(due)}</span>}
+        {due && <span style={duePillStyle}>{dueLabel(due)}</span>}<StageUnit lead={lead}/>
         <span className="lead-pills">
           {lead.phone && <a className="lead-pill" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Ltr>{lead.phone}</Ltr></a>}
           {wa && <a className="lead-pill wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp {lead.phone}</a>}
@@ -252,17 +259,24 @@ function LeadCard({ lead, autoOpen, onUpdate, onSetOwner, onOpenClient, onTransf
           <textarea ref={notesRef} className="lead-free" placeholder="לדוגמה: הבת גרה ברמת השרון, האם בת 82 גרה לבד בהרצליה, רוצים פעמיים בשבוע, האם מסכימה, מחיר נתאם בפגישה…" aria-label={`מלל חופשי מהשיחה עם ${lead.name}`} value={notes} onChange={(e) => change(e.target.value)} onBlur={() => void flush()} />
           <div className="lead-card-actions">
             <Button onClick={() => void saveAll()}>שמור עדכון</Button>
-            <button type="button" className="lead-pill big" onClick={() => void bookIntro()}>קבע פגישת הכרות חינם</button>
-            {onTransferStaff && <button type="button" className="lead-pill big" onClick={() => onTransferStaff({ ...lead, name: name.trim() || lead.name, phone: phone.trim() || lead.phone, notes, extras })}>העברה למלווים</button>}
             <button type="button" className="lead-pill big" aria-expanded={showFollow} onClick={() => setShowFollow(!showFollow)}>מעקב ▾</button>
+            <StageUnit lead={lead}/>
+            {onTransferStaff && <button type="button" className="lead-pill big transfer-far-left" onClick={() => onTransferStaff({ ...lead, name: name.trim() || lead.name, phone: phone.trim() || lead.phone, notes, extras })}>העברה למלווים</button>}
             <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : ago(lead.updatedAt)}</span>
           </div>
           {showFollow && (
             <label className="lead-extra"><span>תאריך מעקב</span>
-              <input className="input" type="date" dir="ltr" style={due ? dueInputStyle : undefined} value={lead.followUpOn ?? ''} onChange={(e) => onUpdate(lead.id, { follow_up_on: e.target.value || null })} />
+              <input className="input stage-date-input" type="datetime-local" dir="ltr" style={due ? dueInputStyle : undefined} value={(lead.followUpAt??'').slice(0,16)} onChange={(e) => {const v=e.target.value; onUpdate(lead.id,{follow_up_at:v?new Date(v).toISOString():null,follow_up_on:v?v.slice(0,10):null})}} />
+              <span className="stage-chips">{[['היום',0],['מחר',1],['בעוד שבוע',7]].map(([label,days])=><button key={label} type="button" className="lead-pill" onClick={()=>{const d=new Date();d.setDate(d.getDate()+Number(days));d.setHours(9,0,0,0);onUpdate(lead.id,{follow_up_at:d.toISOString(),follow_up_on:d.toISOString().slice(0,10)})}}>{label}</button>)}</span>
               {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'לקוח חדש', name: lead.name, phone: lead.phone, followUpOn: lead.followUpOn, nextStep: extras.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
             </label>
           )}
+          <section className="lead-process"><h3>תהליך לקוח</h3>
+            <div className="lead-stepper">{STAGES.map((st,i)=><button key={st.value} type="button" className={`lead-step ${i<curIdx?'done':i===curIdx?'current':''} ${st.value==='joined'?'client':''}`} onClick={()=>chooseStage(st.value)}><span className="lead-step-circle">{i<curIdx?'✓':st.value==='joined'?'★':i+1}</span><span>{st.label}</span>{i===curIdx&&<small>{fmtFull(lead.followUpAt||lead.followUpOn)}</small>}</button>)}</div>
+            <div className="lead-process-actions">{curIdx<STAGES.length-1&&<Button onClick={()=>chooseStage(STAGES[curIdx+1].value)}>השלב הבא: {STAGES[curIdx+1].label} ←</Button>}{curIdx>0&&<button type="button" className="lead-pill" onClick={()=>applyStage(STAGES[curIdx-1].value)}>חזרה לשלב קודם ({STAGES[curIdx-1].label})</button>}<button type="button" className="lead-pill" onClick={()=>void loadHistory()}>היסטוריית התהליך {showHistory?'▴':'▾'}</button><button type="button" className="lead-pill danger-pill" onClick={()=>onUpdate(lead.id,{status:'not_relevant'})}>לא מתאים</button></div>
+            {pending&&<div className="lead-confirm-box"><strong>{pending==='joined'?`להעביר את ${lead.name} ללקוח?`:`לדלג לשלב ${STAGES.find(x=>x.value===pending)?.label}?`}</strong><p>{pending==='joined'?'ייפתח תיק לקוח עם הפרטים וההיסטוריה. הליד לא נמחק.':'הדילוג יירשם בהיסטוריה.'}</p><Button onClick={()=>applyStage(pending)}>כן, אישור</Button> <Button variant="secondary" onClick={()=>setPending(null)}>ביטול</Button></div>}
+            {showHistory&&<div className="lead-history">{history.length?history.map((h:any)=><div key={h.id} className="lead-history-item"><strong>{h.title}</strong><span>{fmtFull(h.happened_at)}</span>{h.body&&<p>{h.body}</p>}</div>):<p>עוד אין היסטוריית תהליך. שינוי השלב הבא יירשם כאן.</p>}</div>}
+          </section>
           <div className="lead-card-foot">
             <select className="input lead-status" aria-label={`סטטוס של ${lead.name}`} value={lead.status} onChange={(e) => {
               const status = e.target.value as Status
@@ -328,7 +342,8 @@ export default function Leads() {
       if (e) { if (isMissingTable(e)) setSetupNeeded(true); else setError('לא הצלחנו לטעון את הלידים. אפשר לרענן ולנסות שוב.') }
       else {
         const list = (data ?? []) as Row[]
-        setLeads(list.map(fromRow))
+        const mapped=list.map(fromRow); setLeads(mapped)
+        void supabase.from('lead_activity').select('lead_id,title,happened_at').eq('kind','stage_change').order('happened_at',{ascending:false}).then(({data})=>{if(!data||!alive)return;const seen=new Map<string,Stage>();for(const a of data as any[]){if(seen.has(a.lead_id))continue;const st=STAGES.find(x=>x.label===a.title);if(st)seen.set(a.lead_id,st.value)}setLeads(cur=>cur.map(l=>seen.has(l.id)?{...l,stage:seen.get(l.id)}:l))})
         // Opening-call columns (migration 0050) may not exist yet; then extras are packed into notes.
         if (list.length > 0 && !('contact_name' in list[0])) setColsMissing(true)
         if (list.length === 0) {
@@ -366,10 +381,14 @@ export default function Leads() {
     setLeads((cur) => cur.map((l) => (l.id === id ? {
       ...l, status: p.status ?? l.status,
       followUpOn: p.follow_up_on !== undefined ? p.follow_up_on : l.followUpOn,
+      followUpAt: p.follow_up_at !== undefined ? p.follow_up_at : l.followUpAt,
+      stage: p.stage ?? l.stage,
       lostReason: p.lost_reason !== undefined ? p.lost_reason ?? '' : l.lostReason,
       updatedAt: new Date().toISOString(),
     } : l)))
-    const { error: e } = await supabase.from('leads').update(p).eq('id', id)
+    const {stage,...dbPatch}=p
+    const { error: e } = await supabase.from('leads').update(dbPatch).eq('id', id)
+    if(!e&&stage){const lead=leads.find(l=>l.id===id);await supabase.from('lead_activity').insert({lead_id:id,kind:'stage_change',title:STAGES.find(x=>x.value===stage)?.label??stage,body:`שלב: ${STAGES.find(x=>x.value===stage)?.label} · מעקב: ${fmtFull(p.follow_up_at??lead?.followUpAt??lead?.followUpOn)}`,happened_at:new Date().toISOString(),external_id:`stage:${id}:${stage}:${Date.now()}`})}
     if (e) { setLeads(prev); setError('לא הצלחנו לעדכן. אפשר לנסות שוב.') }
   }, [leads])
 
