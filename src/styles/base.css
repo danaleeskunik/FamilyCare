@@ -662,3 +662,26 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-date-stage .input{min-height:54px;font-size:17px;font-weight:700}
 .biz-stage-select{border:1.5px solid #0b6e7a;color:#0b6e7a;border-radius:12px;padding:0 16px}
 .biz-bottom-left .biz-finish{border:2px solid #9fc6cc;background:#fff}
+
+/* BizDev bottom bar (Alon 31.12.2026 approved mockup): one white bar,
+   three groups RTL actions | המשך טיפול | סיום תהליך, same height/line. */
+.biz-bottombar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 22px;background:#fff;border:1.5px solid #c4d8d8;border-radius:16px;padding:16px 20px;margin-top:12px}
+.biz-bb-group{display:flex;flex-direction:column;gap:6px}
+.biz-bb-group+.biz-bb-group{border-inline-start:1px solid #d7e3e3;padding-inline-start:22px}
+.biz-bb-label{font-size:16px;font-weight:700;color:#3d4a4a;line-height:1.2}
+.biz-bb-row{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:54px}
+.biz-bb-btn{min-height:54px;border-radius:999px;padding:0 28px;font-size:18px;font-weight:800;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.biz-bb-wa{min-height:54px;border-radius:999px;padding:0 26px;font-size:18px;font-weight:700;display:inline-flex;align-items:center;background:#e8f5ec;border:1.5px solid #bfe3c6;color:#14663a;text-decoration:none}
+.biz-bb-note{font-size:14px;color:#667085}
+.biz-date-stage{display:inline-flex;align-items:stretch;min-height:54px;border:1.5px solid #9fc6cc;border-radius:14px;overflow:hidden;background:#fff}
+.biz-date-stage .biz-follow-input{border:0;outline:0;min-height:54px;padding:0 14px;font-size:17px;font-weight:700;font-family:inherit;color:#14312e;background:#fff}
+.biz-date-stage .biz-stage-select{border:0;border-inline-start:1px solid #d7e3e3;outline:0;min-height:54px;padding:0 18px;font-size:18px;font-weight:800;font-family:inherit;color:#0b6e7a;background:#eef6f7;cursor:pointer}
+.biz-overdue-tag{align-self:center;background:#fdecea;color:#b42318;font-size:14px;font-weight:800;border-radius:999px;padding:3px 12px;margin-inline-end:8px;white-space:nowrap}
+.biz-today-tag{align-self:center;background:#fff1de;color:#b54708;font-size:14px;font-weight:800;border-radius:999px;padding:3px 12px;margin-inline-end:8px;white-space:nowrap}
+.biz-finish{border:0;padding:0;background:none}
+.biz-fit{background:#0b4d2e;border:1.5px solid #0b4d2e;color:#fff}
+.biz-unfit{background:#fff;border:1.5px solid #e5736b;color:#b42318}
+.biz-delete-row{display:flex;justify-content:flex-end;margin-top:6px}
+.biz-delete-link{background:none;border:0;font:inherit;font-size:15px;color:#98a2b3;cursor:pointer;padding:4px 2px}
+.biz-delete-link:hover{color:#b42318}
+@media(max-width:800px){.biz-bb-group+.biz-bb-group{border-inline-start:0;padding-inline-start:0}.biz-bottombar{flex-direction:column}}
