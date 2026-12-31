@@ -23,8 +23,8 @@ const ACT_LABEL: Record<ActKind, string> = {
 
 const STATUSES: { value: EffStatus; label: string }[] = [
   { value: 'new', label: 'חדש' }, { value: 'sent', label: 'שלחנו הודעה' },
-  { value: 'talked', label: 'דיברנו' }, { value: 'scheduled', label: 'קבענו לדבר' },
-  { value: 'joined', label: 'הסתיים – מתאים' }, { value: 'not_relevant', label: 'הסתיים – לא מתאים' },
+  { value: 'talked', label: 'דיברנו' }, { value: 'scheduled', label: 'קבענו פגישה' },
+  { value: 'joined', label: 'ספק' }, { value: 'not_relevant', label: 'לא רלוונטי' },
 ]
 const statusLabel = (st: EffStatus) => STATUSES.find((x) => x.value === st)?.label ?? st
 /** Cockpit colours, same logic as leads: light green before we talked (new / message
@@ -244,15 +244,15 @@ function historyOf(r: Row, f: Fields): string {
   else if (sent) parts.push(`שלחנו מייל ב${fmtDate(sent.day)}${sent.time ? `, שעה ${sent.time}` : ''}`)
   else if (f.status === 'sent') parts.push('שלחנו מייל')
   if (f.status === 'talked') parts.push(f.contact_date ? `דיברנו · ${fmtAnyDate(f.contact_date)}` : 'דיברנו')
-  else if (f.status === 'joined') parts.push('הסתיים – מתאים')
-  else if (f.status === 'scheduled') parts.push(f.contact_date ? `קבענו לדבר · ${fmtAnyDate(f.contact_date)}` : 'קבענו לדבר')
+  else if (f.status === 'joined') parts.push('ספק')
+  else if (f.status === 'scheduled') parts.push(f.contact_date ? `קבענו פגישה · ${fmtAnyDate(f.contact_date)}` : 'קבענו פגישה')
   else if (waiting) {
     parts.push('ממתינים לתשובה')
     const next = sent ? addDays(sent.day, 7) : ''
     if (next) parts.push(`מייל נוסף ב${fmtDate(next)}${next < today() ? ' · הגיע הזמן' : ''}`)
   }
   else if (f.status === 'sent' && replied(raw)) parts.push('התקבלה תשובה')
-  else if (f.status === 'not_relevant') parts.push('הסתיים – לא מתאים')
+  else if (f.status === 'not_relevant') parts.push('לא רלוונטי')
   else if (parts.length === 0) parts.push('עדיין לא יצרנו קשר')
   if (f.extras.result.trim() && f.status !== 'not_relevant') parts.push(`תוצאה: ${f.extras.result.trim()}`)
   return parts.join(' · ')
@@ -628,7 +628,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
     const ok = f.status === 'joined'
     return (
       <article id={`lead-${row.id}`} className={`lead lead-card ${ok ? 'tone-after biz-joined-row' : 'tone-irrelevant'} lead-irrelevant-row`}>
-        <span className={`lead-badge ${f.status}`}>{ok ? 'הסתיים – מתאים' : 'הסתיים – לא מתאים'}</span>
+        <span className={`lead-badge ${f.status}`}>{ok ? 'ספק' : 'לא רלוונטי'}</span>
         <strong className="lead-irrelevant-name">{f.name}</strong>
         <span className="lead-irrelevant-reason">{ok && f.extras.vendor ? `הוכנס כספק ✓ · ${f.extras.vendor}` : history}{reason.trim() && !ok ? ` · ${reason.trim()}` : ''}</span>
         {f.phone && <a className="lead-irrelevant-phone" href={`tel:${f.phone.replace(/[^\d+]/g, '')}`}><Ltr>{f.phone}</Ltr></a>}
@@ -646,11 +646,8 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
         <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
         <strong className="lead-name">{f.name}</strong>
         <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
-        <span className={`biz-follow-line ${traffic}`}>
-          <span className={`biz-traffic-dot ${traffic}`} aria-hidden="true" />
-          {f.follow_up_at || f.follow_up_on
-            ? <>המשך טיפול: {fmtWhen(f.follow_up_at || `${f.follow_up_on}T09:00`)}{f.next_step ? ` · ${f.next_step}` : ''}{traffic === 'overdue' ? ' · באיחור' : traffic === 'today' ? ' · היום' : ''}</>
-            : <>המשך טיפול: לא נקבע תאריך{f.next_step ? ` · ${f.next_step}` : ''}</>}
+        <span className={`stage-unit u-${traffic==='overdue'?'red':traffic==='today'?'orange':traffic==='future'?'green':'gray'}`} dir="rtl">
+          <span>{f.follow_up_at || f.follow_up_on ? fmtWhen(f.follow_up_at || `${f.follow_up_on}T09:00`) : 'בלי תאריך'}{traffic === 'overdue' ? ' · באיחור' : traffic === 'today' ? ' · היום' : ''}</span><span>|</span><strong>{statusLabel(f.status)}</strong><span className="stage-dot"/>
         </span>
       </div>
       <div className="lead-card-row">
@@ -676,6 +673,11 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
               f.extras.result && `תוצאה: ${f.extras.result}`,
             ].filter(Boolean).join(' · ')}</div>
           )}
+          <section className="lead-process"><h3>תהליך פיתוח עסקי</h3>
+            <div className="lead-stepper">{(['new','sent','scheduled'] as EffStatus[]).map((st,i)=>{const order:EffStatus[]=['new','sent','talked','scheduled','joined'];const cur=order.indexOf(f.status);const idx=order.indexOf(st);return <button key={st} type="button" className={`lead-step ${idx<cur?'done':f.status===st?'current':''}`} onClick={()=>{const next={...f,status:st};setF(next);void save(next)}}><span className="lead-step-circle">{idx<cur?'✓':i+1}</span><span>{statusLabel(st)}</span>{f.status===st&&<small>{f.follow_up_at||f.follow_up_on?fmtWhen(f.follow_up_at||`${f.follow_up_on}T09:00`):'בלי תאריך'}</small>}</button>})}
+            <span className={`lead-step ${f.status==='joined'?'current':''}`}><span className="lead-step-circle">★</span><span>ספק</span></span>
+            <span className={`lead-step ${f.status==='not_relevant'?'current':''}`}><span className="lead-step-circle">✕</span><span>לא רלוונטי</span></span></div>
+            <p className="card-meta">חדש ← שלחנו הודעה ← קבענו פגישה (עם תאריך) ← ספק או לא רלוונטי. ההיסטוריה בציר הזמן למטה.</p></section>
           <Timeline row={row} f={f} acts={acts} activityMissing={activityMissing}
             onAdd={async (a) => {
               const ok = await onAddActivity(row.id, a)
@@ -826,7 +828,7 @@ function FinishSection({ f, onChange }: { f: Fields; onChange: (f: Fields) => vo
   const finished = f.status === 'joined' || f.status === 'not_relevant'
   const finish = (ok: boolean) => onChange({
     ...f, status: ok ? 'joined' : 'not_relevant',
-    follow_up_at: '', follow_up_on: '', next_step: ok ? 'הסתיים – מתאים' : f.next_step,
+    follow_up_at: '', follow_up_on: '', next_step: ok ? 'ספק' : f.next_step,
     extras: { ...f.extras, stage: '' },
   })
   const reopen = () => onChange({ ...f, status: 'talked', next_step: '' })
@@ -871,14 +873,14 @@ function FinishSection({ f, onChange }: { f: Fields; onChange: (f: Fields) => vo
       )}
       {f.status === 'not_relevant' && (
         <div className="biz-finish-row">
-          <span className="card-meta">הסתיים – לא מתאים{reasonText(f) ? ` · ${reasonText(f)}` : ' · אפשר לכתוב סיבה בתוצאה/חסם למטה'}</span>
+          <span className="card-meta">לא רלוונטי{reasonText(f) ? ` · ${reasonText(f)}` : ' · אפשר לכתוב סיבה בתוצאה/חסם למטה'}</span>
           <Button size="sm" variant="secondary" onClick={reopen}>החזרה לתהליך</Button>
         </div>
       )}
       {f.status === 'joined' && (
         <>
           <div className="biz-finish-row">
-            <span className="card-meta">הסתיים – מתאים{f.extras.vendor ? ` · הוכנס כספק ✓ (${f.extras.vendor})` : ''}</span>
+            <span className="card-meta">ספק{f.extras.vendor ? ` · הוכנס כספק ✓ (${f.extras.vendor})` : ''}</span>
             <Button size="sm" variant="secondary" onClick={reopen}>החזרה לתהליך</Button>
           </div>
           {!f.extras.vendor && (
