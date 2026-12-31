@@ -685,3 +685,24 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .biz-delete-link{background:none;border:0;font:inherit;font-size:15px;color:#98a2b3;cursor:pointer;padding:4px 2px}
 .biz-delete-link:hover{color:#b42318}
 @media(max-width:800px){.biz-bb-group+.biz-bb-group{border-inline-start:0;padding-inline-start:0}.biz-bottombar{flex-direction:column}}
+
+/* Discipline cube (Alon 31.12.2026 approved mockup): small cube left of the
+   name, quiet colour per discipline, לא ידוע grey dashed, click to edit. */
+.disc-cube{font:inherit;font-size:14px;font-weight:800;border-radius:9px;padding:3px 10px;cursor:pointer;white-space:nowrap;border:1.5px solid transparent;line-height:1.5}
+.disc-cube:hover{filter:brightness(.96)}
+.disc-law{background:#d9f2f2;color:#0b6e7a;border-color:#9fd4d4}
+.disc-social{background:#ece4f7;color:#5b3e99;border-color:#cdbcf0}
+.disc-advice{background:#e3f0e8;color:#1d6b45;border-color:#a9d3ba}
+.disc-health{background:#fde8e8;color:#a33b3b;border-color:#f2bcbc}
+.disc-fo{background:#e6ecfa;color:#2f4b9e;border-color:#b3c4ee}
+.disc-ins{background:#fdf0dc;color:#96600f;border-color:#f0d3a3}
+.disc-home{background:#f7e8f2;color:#8c3a6e;border-color:#e5bcd6}
+.disc-community{background:#e8f3dc;color:#4a7216;border-color:#c2dd9e}
+.disc-org{background:#e9edf1;color:#43536b;border-color:#c3cdd8}
+.disc-custom{background:#eef6f7;color:#0b6e7a;border-color:#9fc6cc}
+.disc-unknown{background:#f4f4f4;color:#8a8a8a;border:1.5px dashed #c9c9c9}
+.disc-edit{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.disc-select,.disc-free{font:inherit;font-size:15px;font-weight:700;border:1.5px solid #9fc6cc;border-radius:9px;padding:4px 8px;background:#fff;color:#14312e}
+.disc-free{width:130px}
+.disc-save{font:inherit;font-size:14px;font-weight:800;border:0;border-radius:999px;padding:5px 16px;background:#0b6e7a;color:#fff;cursor:pointer}
+.disc-cancel{font:inherit;font-size:14px;font-weight:700;border:0;background:none;color:#667085;cursor:pointer;padding:5px 4px}
