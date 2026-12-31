@@ -652,3 +652,13 @@ select.input { appearance: none; -webkit-appearance: none; padding-inline-end: 3
 .lead-process{background:#fff;border:1.5px solid #c4d8d8;border-radius:14px;padding:18px 20px;margin-top:18px}.lead-stepper{display:flex;gap:4px}.lead-step{flex:1;min-width:0;background:none;border:0;font:inherit;font-weight:700;font-size:17px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;color:#456}.lead-step small{font-size:13px;font-weight:600}.lead-step-circle{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eef0f0;border:2.5px solid #c9d4d4;font-size:19px}.lead-step.done .lead-step-circle{background:#dff3e2;border-color:#34a853;color:#1d6b35}.lead-step.current{color:#0b6e7a}.lead-step.current .lead-step-circle{background:#0b6e7a;border-color:#0b6e7a;color:#fff;box-shadow:0 0 0 5px #cdeef2}.lead-step.client .lead-step-circle{background:#fff7e0;border-color:#d9a400;color:#7a5b00}
 .lead-process-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}.danger-pill{border-color:#d93025;color:#b3261e}.stage-date-input{min-width:280px;min-height:58px;font-size:19px;font-weight:700;text-align:center}.stage-chips{display:inline-flex;gap:8px;margin-inline-start:10px}.lead-confirm-box{margin-top:14px;background:#fff7e0;border:1.5px solid #ecd28a;border-radius:12px;padding:16px}.lead-history{margin-top:14px;border-inline-start:3px solid #cdeef2;padding-inline-start:18px}.lead-history-item{padding:10px 0;display:flex;flex-direction:column;gap:2px}
 @media(max-width:800px){.lead-stepper{overflow-x:auto}.lead-step{min-width:118px}.stage-unit{white-space:normal}}
+
+/* BizDev open card (Alon 31.12.2026): רקע box, date+stage, finish bottom-left */
+.biz-background{flex-basis:100%;font-size:18px;line-height:1.55;background:#fff;border:1.5px solid #c4d8d8;border-radius:12px;padding:14px 18px}
+.biz-background b{color:#0b6e7a}
+.biz-bottom-left{margin-inline-start:auto;display:inline-flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.biz-date-stage{display:inline-flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.biz-date-stage label{display:flex;flex-direction:column;gap:4px}
+.biz-date-stage .input{min-height:54px;font-size:17px;font-weight:700}
+.biz-stage-select{border:1.5px solid #0b6e7a;color:#0b6e7a;border-radius:12px;padding:0 16px}
+.biz-bottom-left .biz-finish{border:2px solid #9fc6cc;background:#fff}

@@ -61,7 +61,6 @@ function familyOf(r: Row, f: Fields): Family {
     : null
   return pick(head) ?? pick(body) ?? 'אחרים'
 }
-const SEND_OPTIONS = ['', 'לשלוח פלייר', 'לשלוח וואן-פייג׳ר', 'לשלוח פלייר ווואן-פייג׳ר', 'נשלח', 'לא צריך']
 
 /** Call fields that have no DB column yet. They are stored as labelled lines at the
  *  end of notes (under a marker) and parsed back, so editing works before/after
@@ -256,19 +255,6 @@ function historyOf(r: Row, f: Fields): string {
   else if (parts.length === 0) parts.push('עדיין לא יצרנו קשר')
   if (f.extras.result.trim() && f.status !== 'not_relevant') parts.push(`תוצאה: ${f.extras.result.trim()}`)
   return parts.join(' · ')
-}
-/** One-glance summary: reply yes/no, we replied yes/no, scheduled yes/no.
- *  From the timeline when it exists, else from the record's own text. */
-function summaryOf(r: Row, f: Fields, acts: Activity[]): string {
-  const raw = r.notes ?? ''
-  const lastSent = [...acts].reverse().find((a) => a.kind === 'email_sent')
-  const reply = [...acts].reverse().find((a) => a.kind === 'reply_received' && (!lastSent || a.happened_at >= lastSent.happened_at))
-  const weReplied = reply ? acts.some((a) => a.kind === 'we_replied' && a.happened_at >= reply.happened_at) : acts.some((a) => a.kind === 'we_replied')
-  const scheduled = acts.some((a) => a.kind === 'scheduled' && (!a.scheduled_for || a.scheduled_for >= new Date().toISOString()))
-    || f.status === 'scheduled' || !!(f.follow_up_at || f.follow_up_on)
-  const hasReply = !!reply || replied(raw)
-  if (!lastSent && f.status !== 'sent' && !hasReply && acts.length === 0) return ''
-  return `תשובה: ${hasReply ? 'כן' : 'עדיין לא'} · ענינו: ${weReplied ? 'כן' : 'עדיין לא'} · נקבע להמשך: ${scheduled ? 'כן' : 'לא'}`
 }
 const grid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }
 
@@ -500,6 +486,7 @@ export default function BizDev() {
         <CardHead title="גורם חדש"><span className="card-meta">שיחה או פגישה עם גורם רלוונטי. ממלאים מה שיש, לא חייבים הכול.</span></CardHead>
         <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 18px' }}>
           <FieldGrid f={form} onChange={setForm} />
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}><DateStage f={form} onChange={setForm} /></div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Button type="submit" icon="plus" disabled={saving || !form.name.trim()}>שמירת גורם חדש</Button>
             <Button type="button" variant="secondary" onClick={() => setShowAddForm(false)}>סגירה בלי שמירה</Button>
@@ -575,28 +562,27 @@ function FieldGrid({ f, onChange, onBlurSave }: {
           <input className="input" placeholder="מי קהל היעד שלו" aria-label="קהל יעד" value={f.audience} onChange={set('audience')} /></label>
         <label className="card-meta">תאריך שיחה
           <input className="input" type="date" dir="ltr" aria-label="תאריך שיחה" value={f.contact_date} onChange={set('contact_date')} /></label>
-        <label className="card-meta">סטטוס
-          <select className="input" aria-label="סטטוס" value={f.status} onChange={set('status')}>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
       </div>
       <label className="card-meta">תוכן השיחה / תיאור — מלל חופשי, בלי הגבלת מקום
         <textarea className="lead-free" rows={4} placeholder="מה דובר, מה חשוב לזכור על הגורם" aria-label="תוכן השיחה" value={f.notes} onChange={set('notes')} /></label>
-      <div style={grid}>
-        <label className="card-meta">מה הם צריכים / אפשרות שיתוף פעולה
-          <input className="input" placeholder="מה יכול לעבוד בינינו" aria-label="מה הם צריכים" value={f.extras.need} onChange={setExtra('need')} /></label>
-        <label className="card-meta">התנגדות / חסם
-          <input className="input" placeholder="מה עוצר אותם" aria-label="התנגדות או חסם" value={f.extras.objection} onChange={setExtra('objection')} /></label>
-        <label className="card-meta">לשלוח פלייר / וואן-פייג׳ר?
-          <select className="input" aria-label="לשלוח חומר" value={f.extras.send_material} onChange={setExtra('send_material')}>
-            {SEND_OPTIONS.map((o) => <option key={o} value={o}>{o || 'עוד לא הוחלט'}</option>)}
-          </select></label>
-        <label className="card-meta">תוצאה
-          <input className="input" placeholder="איך הסתיימה השיחה" aria-label="תוצאה" value={f.extras.result} onChange={setExtra('result')} /></label>
-        <label className="card-meta">מה הצעד הבא
-          <input className="input" placeholder="מה הצעד הבא ומתי" aria-label="צעד הבא" value={f.next_step} onChange={set('next_step')} /></label>
-        <label className="card-meta">תאריך ושעה להמשך טיפול
-          <input className={`input biz-follow-input ${trafficOf(f)}`} type="datetime-local" dir="ltr" aria-label="תאריך ושעה להמשך טיפול" value={f.follow_up_at} onChange={(e) => onChange({ ...f, follow_up_at: e.target.value, follow_up_on: e.target.value.slice(0, 10) })} /></label>
-      </div>
     </div>
+  )
+}
+
+/** Bottom row (Alon 31.12.2026): date, and stage selection to its left. */
+function DateStage({ f, onChange }: { f: Fields; onChange: (f: Fields) => void }) {
+  const stages = STATUSES.filter((x) => x.value !== 'joined' && x.value !== 'not_relevant')
+  const opts = stages.some((x) => x.value === f.status) ? stages : [...stages, { value: f.status, label: statusLabel(f.status) }]
+  return (
+    <span className="biz-date-stage">
+      <label className="card-meta">תאריך
+        <input className={`input biz-follow-input ${trafficOf(f)}`} type="datetime-local" dir="ltr" aria-label="תאריך ושעה להמשך טיפול" value={f.follow_up_at}
+          onChange={(e) => onChange({ ...f, follow_up_at: e.target.value, follow_up_on: e.target.value.slice(0, 10) })} /></label>
+      <label className="card-meta">בחירת שלב — לאיזה שלב עוברים
+        <select className="input biz-stage-select" aria-label="בחירת שלב" value={f.status} onChange={(e) => onChange({ ...f, status: e.target.value as EffStatus })}>
+          {opts.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+        </select></label>
+    </span>
   )
 }
 
@@ -621,7 +607,6 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   const due = dueState(f.follow_up_on, f.status === 'sent' ? 'new' : f.status)
   const tone = toneOf(f.status, !!due)
   const traffic = trafficOf(f)
-  const summary = summaryOf(row, f, acts)
   const reason = f.extras.result || f.extras.objection
   const history = historyOf(row, f)
   if ((f.status === 'not_relevant' || f.status === 'joined') && !expanded) {
@@ -639,7 +624,6 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
       </article>
     )
   }
-  const meta = [`עדיפות ${PRIORITY_LABEL[priorityOf(row)]}`, f.area, f.extras.contact_person, f.contact_date && `שיחה: ${fmtDate(f.contact_date)}`, f.audience && `קהל: ${f.audience}`].filter(Boolean).join(' · ')
   return (
     <article id={`lead-${row.id}`} className={`lead lead-card compact-card biz-compact ${f.status} tone-${tone}`}>
       <div className="lead-card-head biz-card-head">
@@ -661,18 +645,7 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
       </div>
       {open && (
         <>
-          <span className="biz-history"><b>מה נעשה עד כה:</b> {history}</span>
-          {summary && <span className="biz-summary">{summary}</span>}
-          <span className="card-meta">{[family, meta].filter(Boolean).join(' · ')}</span>
-          {f.notes && <span className="lead-sub">{f.notes}</span>}
-          {(f.extras.need || f.extras.objection || f.extras.result || f.extras.send_material) && (
-            <div className="card-meta">{[
-              f.extras.need && `שיתוף פעולה: ${f.extras.need}`,
-              f.extras.objection && `חסם: ${f.extras.objection}`,
-              f.extras.send_material && `חומר: ${f.extras.send_material}`,
-              f.extras.result && `תוצאה: ${f.extras.result}`,
-            ].filter(Boolean).join(' · ')}</div>
-          )}
+          <div className="biz-background"><b>רקע:</b> {[f.notes, f.area && `אזור עבודה: ${f.area}`, family].filter(Boolean).join(' · ') || '—'}</div>
           <section className="lead-process"><h3>תהליך פיתוח עסקי</h3>
             <div className="lead-stepper">{(['new','sent','scheduled'] as EffStatus[]).map((st,i)=>{const order:EffStatus[]=['new','sent','talked','scheduled','joined'];const cur=order.indexOf(f.status);const idx=order.indexOf(st);return <button key={st} type="button" className={`lead-step ${idx<cur?'done':f.status===st?'current':''}`} onClick={()=>{const next={...f,status:st};setF(next);void save(next)}}><span className="lead-step-circle">{idx<cur?'✓':i+1}</span><span>{statusLabel(st)}</span>{f.status===st&&<small>{f.follow_up_at||f.follow_up_on?fmtWhen(f.follow_up_at||`${f.follow_up_on}T09:00`):'בלי תאריך'}</small>}</button>})}
             <span className={`lead-step ${f.status==='joined'?'current':''}`}><span className="lead-step-circle">★</span><span>ספק</span></span>
@@ -694,13 +667,16 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
               }
               return true
             }} />
-          <FinishSection f={f} onChange={(next) => { setF(next); void save(next) }} />
           <FieldGrid f={f} onChange={(next) => { setF(next); setState('idle') }} onBlurSave={() => void save()} />
           <div className="lead-card-foot">
             <Button size="sm" onClick={() => void save()}>שמירת עריכה</Button>
             {due && <a className="btn secondary sm" href={waReminderHref({ kind: 'פיתוח עסקי', name: f.name, phone: f.phone, followUpOn: f.follow_up_on, nextStep: f.next_step })} target="_blank" rel="noreferrer">תזכורת WhatsApp</a>}
             {f.status === 'not_relevant' && <Button size="sm" variant="secondary" onClick={onToggle}>צמצום</Button>}
             <span className="card-meta">{state === 'saving' ? 'שומר…' : state === 'saved' ? 'נשמר ✓' : 'נשמר גם ביציאה מהשדה'}</span>
+            <span className="biz-bottom-left">
+              <DateStage f={f} onChange={(next) => { setF(next); void save(next) }} />
+              <FinishSection f={f} onChange={(next) => { setF(next); void save(next) }} />
+            </span>
             {confirming ? (
               <span className="lead-confirm">
                 <Button size="sm" variant="danger" onClick={() => onDelete(row.id)}>מחיקה</Button>
@@ -716,19 +692,13 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   )
 }
 
-/** Timeline on the open card: what we sent, reply yes/no, we replied, what's next. */
+/** Timeline on the open card: fills itself from sending, replies and stage
+ *  changes. No manual "add event" (Alon 31.12.2026). */
 function Timeline({ row, f, acts, activityMissing, onAdd }: {
   row: Row; f: Fields; acts: Activity[]; activityMissing: boolean
   onAdd: (a: Omit<Activity, 'id' | 'lead_id'>) => Promise<boolean>
 }) {
   const [openBody, setOpenBody] = useState<string | null>(null)
-  const [showForm, setShowForm] = useState(false)
-  const [kind, setKind] = useState<ActKind>('email_sent')
-  const [when, setWhen] = useState(() => toLocalInput(new Date()))
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [addr, setAddr] = useState('')
-  const [schedFor, setSchedFor] = useState('')
   const [busy, setBusy] = useState(false)
   const sent = sentInfo(row.notes ?? '')
   const derived: Activity[] = acts.length === 0 && sent
@@ -737,18 +707,6 @@ function Timeline({ row, f, acts, activityMissing, onAdd }: {
   const events = [...derived, ...acts]
   const hasReply = acts.some((a) => a.kind === 'reply_received') || replied(row.notes ?? '')
   const weReplied = acts.some((a) => a.kind === 'we_replied')
-  const submit = async () => {
-    setBusy(true)
-    const ok = await onAdd({
-      kind, happened_at: new Date(when).toISOString(),
-      title: title.trim() || null, body: body.trim() || null,
-      to_email: kind === 'email_sent' || kind === 'we_replied' ? (addr.trim() || f.email || null) : null,
-      from_email: kind === 'reply_received' ? (addr.trim() || f.email || null) : null,
-      scheduled_for: kind === 'scheduled' && schedFor ? new Date(schedFor).toISOString() : null,
-    })
-    setBusy(false)
-    if (ok) { setShowForm(false); setTitle(''); setBody(''); setAddr(''); setSchedFor('') }
-  }
   return (
     <section className="biz-timeline" aria-label="ציר זמן">
       <h4 className="biz-timeline-head">ציר זמן</h4>
@@ -781,38 +739,7 @@ function Timeline({ row, f, acts, activityMissing, onAdd }: {
           </li>
         )}
       </ol>
-      {activityMissing
-        ? <p className="card-meta">ציר הזמן המלא והוספת אירועים יופעלו אחרי עדכון מערכת קצר. בינתיים הכרטיס עובד כרגיל.</p>
-        : showForm ? (
-          <div className="biz-event-form">
-            <div style={grid}>
-              <label className="card-meta">מה קרה
-                <select className="input" aria-label="סוג אירוע" value={kind} onChange={(e) => setKind(e.target.value as ActKind)}>
-                  {(Object.keys(ACT_LABEL) as ActKind[]).map((k) => <option key={k} value={k}>{ACT_LABEL[k]}</option>)}
-                </select></label>
-              <label className="card-meta">מתי
-                <input className="input" type="datetime-local" dir="ltr" aria-label="מתי קרה" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
-              {(kind === 'email_sent' || kind === 'reply_received' || kind === 'we_replied') && (
-                <label className="card-meta">{kind === 'reply_received' ? 'מאת (מייל)' : 'אל (מייל)'}
-                  <input className="input" dir="ltr" inputMode="email" aria-label="כתובת מייל" placeholder={f.email} value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
-              )}
-              {kind === 'scheduled' && (
-                <label className="card-meta">נקבע למתי
-                  <input className="input" type="datetime-local" dir="ltr" aria-label="נקבע למתי" value={schedFor} onChange={(e) => setSchedFor(e.target.value)} /></label>
-              )}
-              <label className="card-meta">{kind === 'scheduled' ? 'מה נקבע' : 'נושא / כותרת'}
-                <input className="input" aria-label="כותרת האירוע" placeholder={kind === 'scheduled' ? 'למשל: שיחה, פגישה, מייל נוסף' : 'נושא המייל'} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            </div>
-            <label className="card-meta">תוכן מלא (גוף המייל / התשובה / מה נאמר)
-              <textarea className="lead-free" rows={4} aria-label="תוכן האירוע" value={body} onChange={(e) => setBody(e.target.value)} /></label>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Button size="sm" disabled={busy} onClick={() => void submit()}>רישום האירוע</Button>
-              <Button size="sm" variant="secondary" onClick={() => setShowForm(false)}>ביטול</Button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="lead-expand" onClick={() => setShowForm(true)}>＋ הוסף אירוע (מייל / תשובה / שיחה / קביעה)</button>
-        )}
+      {activityMissing && <p className="card-meta">ציר הזמן המלא יופעל אחרי עדכון מערכת קצר. בינתיים הכרטיס עובד כרגיל.</p>}
     </section>
   )
 }

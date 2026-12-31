@@ -136,7 +136,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const saveTask = useCallback(async (id: string | null, t: TaskInput) => {
     const row = {
-      client_id: t.clientId, scheduled_date: t.date, start_time: t.time, title: t.title, region_id: t.regionId,
+      client_id: t.clientId, scheduled_date: t.date, start_time: t.time, title: t.title, region_id: t.regionId || null,
       staff_id: t.staffId || null, vendor_id: t.vendorId || null, status: t.status,
       // The column comes with migration 0024: only sent when the field is used, so saving keeps working before it runs.
       ...(t.location !== undefined ? { location: t.location.trim() || null } : {}),

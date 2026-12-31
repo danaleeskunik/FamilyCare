@@ -7,6 +7,7 @@ import { DAY_NAMES, addDays, formatDM, parseISO, startOfWeek, toISO } from '../.
 import { TODAY } from '../../data/model'
 
 type LeadRow = { id: string; name: string; kind: string | null; status: string; follow_up_on: string | null; follow_up_at: string | null; next_step: string | null }
+type TodoEvent = { id: string; title: string; details: string | null; due_on: string | null; link: string | null }
 type Ev = { id: string; date: string; time: string; kind: string; color: string; name: string; status: string; href?: string; taskId?: string }
 
 const STATUS_HE: Record<string, string> = {
@@ -24,6 +25,7 @@ const localDate = (iso: string) => toISO(new Date(iso))
 export default function Schedule() {
   const { tasks, slots, vendors, generateNow, openForm } = useStore()
   const [leadRows, setLeadRows] = useState<LeadRow[]>([])
+  const [todoEvents, setTodoEvents] = useState<TodoEvent[]>([])
   // Refetch when the store refreshes (e.g. right after an event is added), so a
   // new lead / business-development event shows in the calendar immediately.
   useEffect(() => {
@@ -31,6 +33,10 @@ export default function Schedule() {
       .select('id,name,kind,status,follow_up_on,follow_up_at,next_step')
       .not('follow_up_on', 'is', null)
       .then(({ data }) => setLeadRows((data ?? []) as LeadRow[]))
+    // Companion / supplier meetings from "אירוע חדש" are dated office items.
+    void supabase.from('admin_todos').select('id,title,details,due_on,link')
+      .like('title', 'אירוע %').eq('done', false)
+      .then(({ data }) => setTodoEvents((data ?? []) as TodoEvent[]))
   }, [tasks])
   const [anchor, setAnchor] = useState(parseISO(TODAY))
   const weekStart = startOfWeek(anchor)
@@ -49,7 +55,7 @@ export default function Schedule() {
         id: t.id, date: t.date, time: t.end ? `${t.time}–${t.end}` : t.time, kind,
         color: vendor ? '#e8710a' : t.staffId ? '#34a853' : '#0b6e7a',
         name: vendor ? vendor.name : t.client,
-        status: [STATUS_HE[t.statusKey] ?? t.statusKey, who, t.task].filter(Boolean).join(' · '),
+        status: [STATUS_HE[t.statusKey] ?? t.statusKey, who, t.task, t.location && !t.task.includes(t.location) ? `כתובת: ${t.location}` : ''].filter(Boolean).join(' · '),
         taskId: t.id,
       }
     }),
@@ -71,6 +77,20 @@ export default function Schedule() {
         }
       })
       .filter((e) => e.date >= dayIsos[0] && e.date <= dayIsos[6]),
+    ...todoEvents
+      .map((t) => {
+        const m = t.title.match(/^אירוע (מלווה|ספק): (.+?) · (\d{2}:\d{2})$/)
+        if (!m || !t.due_on) return null
+        const companion = m[1] === 'מלווה'
+        const lines = (t.details ?? '').split('\n').filter((x) => !x.startsWith('שעה:'))
+        return {
+          id: t.id, date: t.due_on, time: m[3],
+          kind: m[1], color: companion ? '#7b3fa0' : '#e8710a', name: m[2],
+          status: ['קבענו פגישה', ...lines].join(' · '),
+          href: t.link ?? undefined,
+        } as Ev
+      })
+      .filter((e): e is Ev => !!e && e.date >= dayIsos[0] && e.date <= dayIsos[6]),
   ]
   const sortKey = (e: Ev) => (e.time === 'בלי שעה' ? '99:99' : e.time)
 
@@ -90,7 +110,7 @@ export default function Schedule() {
         </div>
       </div>
       <p className="card-meta" style={{ padding: '10px 18px' }}>
-        כל הפגישות במקום אחד, בשעה האמיתית שלהן: לקוח טורקיז · ליווי ירוק · ספק כתום · ליד כחול · פיתוח עסקי ורוד.
+        כל הפגישות במקום אחד, בשעה האמיתית שלהן: לקוח טורקיז · ליווי ירוק · מלווה סגול · ספק כתום · ליד כחול · פיתוח עסקי ורוד.
         בכל פגישה: צבע סוג, שם עם מי, סטטוס בתהליך.
         {unassigned > 0 && <> · <strong>ביקורים קבועים ללא מלווה/ת: {unassigned}</strong> (משבצים מתיק הלקוח)</>}
       </p>

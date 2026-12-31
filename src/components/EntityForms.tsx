@@ -71,69 +71,148 @@ function EditLoader<T>({ title, load, children }: { title: string; load: () => P
 /** Current local time as HH:MM, to prefill a new task. */
 const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
+type EntityKind = 'client' | 'companion' | 'lead' | 'vendor' | 'bizdev'
+type EntityOption = { value: string; kind: EntityKind; id: string; name: string; meta: string; group: string; sub: string; color: string }
+const ENTITY_COLOR: Record<EntityKind, string> = { client: '#0b6e7a', companion: '#7b3fa0', lead: '#1c6dd9', vendor: '#e8710a', bizdev: '#d6336c' }
+const ENTITY_LABEL: Record<EntityKind, string> = { client: 'לקוח', companion: 'מלווה', lead: 'ליד', vendor: 'ספק', bizdev: 'פיתוח עסקי' }
+const LEAD_STATUS_HE: Record<string, string> = { new: 'חדש', scheduled: 'קבענו פגישה', talked: 'דיברנו', joined: 'ספק', not_relevant: 'לא רלוונטי' }
+const COMPANY = ['אלון', 'רועי', 'דנה'] as const
+
+/** Google Calendar add-link + ICS for Alon's personal calendar (1 hour). */
+function googleLinks(ev: { name: string; date: string; time: string; address: string; desc: string; company: string[]; kindLabel: string }) {
+  const start = new Date(`${ev.date}T${ev.time}:00`)
+  const end = new Date(start.getTime() + 60 * 60000)
+  const fmt = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
+  const title = `פגישה עם ${ev.name}`
+  const details = [ev.desc, `סוג: ${ev.kindLabel}`, `חברה: ${ev.company.join(', ')}`].filter(Boolean).join('\n')
+  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(ev.address)}&ctz=Asia/Jerusalem`
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Family Care//HE', 'BEGIN:VEVENT',
+    `UID:${ev.date}-${ev.time}-${ev.name}@myfamilycareclub.com`, `DTSTART;TZID=Asia/Jerusalem:${fmt(start)}`, `DTEND;TZID=Asia/Jerusalem:${fmt(end)}`,
+    `SUMMARY:${title}`, `DESCRIPTION:${details.replace(/\n/g, '\\n')}`, `LOCATION:${ev.address}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+  return { url, ics }
+}
+
 function TaskForm({ editId, preset }: { editId: string | null; preset: Record<string, string> }) {
-  const { tasks, clients, assignable, vendors, regions, saveTask, closeForm, setRegionFilter, notify, reload } = useStore()
+  const { tasks, clients, staff, assignable, vendors, regions, saveTask, closeForm, setRegionFilter, notify, reload } = useStore()
   const existing = editId ? tasks.find((t) => t.id === editId) : undefined
-  // "אירוע חדש" from the calendar: one form, five selectors — client, companion,
-  // supplier, lead, business development. A lead / business-development event is
-  // saved on that record's follow-up date+hour, so it lands in the calendar.
+  // "אירוע חדש" (Alon 31.12.2026): address, ONE picker over every entity
+  // (client / companion / lead / supplier by type / bizdev by type),
+  // free-text meeting description, no area, company = אלון/רועי/דנה.
   const isEvent = !editId && preset.event === '1'
   const [v, setV] = useState({
     date: existing?.date ?? preset.date ?? TODAY, time: existing?.time ?? preset.time ?? nowHM(), clientId: existing?.clientId ?? preset.clientId ?? '',
     task: existing?.task ?? preset.task ?? '', staffId: existing?.staffId ?? '', vendorId: existing?.vendorId ?? '',
     regionId: existing?.regionId ? String(existing.regionId) : '', status: existing?.statusKey ?? 'planned',
     checkedIn: existing?.checkedIn ?? '', checkedOut: existing?.checkedOut ?? '', location: existing?.location ?? '',
-    leadId: '', bizId: '',
+    entity: '',
   })
+  const [company, setCompany] = useState<string[]>(['אלון'])
+  const [query, setQuery] = useState('')
+  const [listOpen, setListOpen] = useState(false)
+  const [savedGoogle, setSavedGoogle] = useState<null | { name: string; date: string; time: string; address: string; desc: string; company: string[]; kindLabel: string }>(null)
   const [err, setErr] = useState<Errors>({})
   const set = (k: keyof typeof v) => (val: string) => setV((s) => ({ ...s, [k]: val }))
-  const [leadOptions, setLeadOptions] = useState<{ id: string; name: string; kind: string | null }[]>([])
+  const [leadOptions, setLeadOptions] = useState<{ id: string; name: string; kind: string | null; status: string; org_type: string | null }[]>([])
   useEffect(() => {
     if (!isEvent) return
-    void supabase.from('leads').select('id,name,kind').neq('status', 'not_relevant').order('name')
-      .then(({ data }) => setLeadOptions((data ?? []) as { id: string; name: string; kind: string | null }[]))
+    void supabase.from('leads').select('id,name,kind,status,org_type').neq('status', 'not_relevant').order('name')
+      .then(({ data }) => setLeadOptions((data ?? []) as typeof leadOptions))
   }, [isEvent])
-  const leadTarget = v.leadId || v.bizId
 
-  // Frozen vendors (expired licence or insurance) cannot be newly assigned; the database enforces this too.
+  const entities: EntityOption[] = [
+    ...clients.map((c) => ({ value: `client:${c.id}`, kind: 'client' as const, id: c.id, name: c.name, meta: `לקוח · ${c.area || 'לקוח פעיל'}`, group: 'לקוח', sub: '', color: ENTITY_COLOR.client })),
+    ...staff.filter((x) => x.status !== 'unsuitable').map((x) => ({ value: `companion:${x.id}`, kind: 'companion' as const, id: x.id, name: x.name, meta: `מלווה${x.areas ? ` · ${x.areas}` : ''}`, group: 'מלווה', sub: '', color: ENTITY_COLOR.companion })),
+    ...leadOptions.filter((l) => l.kind !== 'partner').map((l) => ({ value: `lead:${l.id}`, kind: 'lead' as const, id: l.id, name: l.name, meta: `ליד · ${LEAD_STATUS_HE[l.status] ?? l.status}`, group: 'ליד', sub: '', color: ENTITY_COLOR.lead })),
+    ...vendors.filter((x) => !x.licBad).map((x) => {
+      const cat = VENDOR_CATEGORIES.find((c) => c.value === x.category)?.label ?? 'אחר'
+      return { value: `vendor:${x.id}`, kind: 'vendor' as const, id: x.id, name: x.name, meta: `ספק · ${cat}${x.recommended ? ' ★' : ''}`, group: 'ספק — לפי סוגים', sub: cat, color: ENTITY_COLOR.vendor }
+    }),
+    ...leadOptions.filter((l) => l.kind === 'partner').map((l) => ({ value: `bizdev:${l.id}`, kind: 'bizdev' as const, id: l.id, name: l.name, meta: `פיתוח עסקי · ${l.org_type || 'אחרים'} · ${LEAD_STATUS_HE[l.status] ?? l.status}`, group: 'פיתוח עסקי — לפי סוגים', sub: l.org_type || 'אחרים', color: ENTITY_COLOR.bizdev })),
+  ]
+  const chosen = entities.find((e) => e.value === v.entity)
+  const q = query.trim().toLowerCase()
+  const shown = q ? entities.filter((e) => `${e.name} ${e.meta} ${e.sub}`.toLowerCase().includes(q)) : entities
+  const groups: { group: string; color: string; subs: { sub: string; items: EntityOption[] }[] }[] = []
+  for (const e of shown) {
+    let g = groups.find((x) => x.group === e.group)
+    if (!g) { g = { group: e.group, color: e.color, subs: [] }; groups.push(g) }
+    let sg = g.subs.find((x) => x.sub === e.sub)
+    if (!sg) { sg = { sub: e.sub, items: [] }; g.subs.push(sg) }
+    sg.items.push(e)
+  }
+
   const vendorOptions = vendors.filter((x) => !x.licBad || x.id === existing?.vendorId).map((x) => ({ value: x.id, label: x.licBad ? `${x.name} (מוקפא)` : x.name }))
-
   const pickClient = (id: string) => {
     const c = clients.find((x) => x.id === id)
     const r = c ? regions.find((x) => x.name === c.area) : undefined
     setV((s) => ({ ...s, clientId: id, regionId: s.regionId || (r ? String(r.id) : '') }))
   }
 
+  const finishSave = (name: string, kindLabel: string) => {
+    notify(`האירוע נוסף ליומן: ${name}, ${formatDM(parseISO(v.date))} בשעה ${v.time}`)
+    reload()
+    // Only meetings Alon attends go to his personal Google calendar.
+    if (company.includes('אלון')) {
+      setSavedGoogle({ name, date: v.date, time: v.time, address: v.location.trim(), desc: v.task.trim(), company, kindLabel })
+    } else closeForm()
+  }
+
   const submit = async () => {
     const e: Errors = {}
     if (!v.date) e.date = REQUIRED
     if (!v.time) e.time = REQUIRED
-    if (!v.clientId && !leadTarget) e.clientId = isEvent ? 'בחרי לקוח/ה, ליד או פיתוח עסקי' : 'בחרי לקוח/ה'
     if (!v.task.trim()) e.task = REQUIRED
-    if (!leadTarget && !v.regionId) e.regionId = 'בחרי אזור'
+    if (isEvent) {
+      if (!chosen) e.entity = 'בחרי עם מי הפגישה'
+      if (!company.length) e.company = 'בחרי מי מהחברה מגיע'
+    } else {
+      if (!v.clientId) e.clientId = 'בחרי לקוח/ה'
+      if (!v.regionId) e.regionId = 'בחרי אזור'
+    }
     if (v.checkedOut && !v.checkedIn) e.checkedIn = 'הזיני גם שעת כניסה'
     if (v.checkedIn && v.checkedOut && v.checkedOut <= v.checkedIn) e.checkedOut = 'שעת היציאה חייבת להיות אחרי הכניסה'
     setErr(e)
     if (Object.keys(e).length) return
-    if (isEvent && leadTarget) {
-      // Lead / business-development event: the real date and hour go on that
-      // record, its status becomes "קבענו פגישה", and the calendar shows it.
-      const when = new Date(`${v.date}T${v.time}:00`)
-      const { error } = await supabase.from('leads').update({
-        follow_up_on: v.date, follow_up_at: when.toISOString(), status: 'scheduled', next_step: v.task.trim(),
-      }).eq('id', leadTarget)
-      if (error) { notify('האירוע לא נשמר, נסי שוב'); return }
-      void supabase.from('lead_activity').insert({
-        lead_id: leadTarget, kind: 'scheduled', title: v.task.trim(),
-        happened_at: new Date().toISOString(), scheduled_for: when.toISOString(),
-        external_id: `event:${leadTarget}:${when.toISOString()}`,
+
+    if (isEvent && chosen) {
+      const address = v.location.trim()
+      const packed = [v.task.trim(), address && `כתובת: ${address}`, `חברה: ${company.join(', ')}`].filter(Boolean).join(' · ')
+      if (chosen.kind === 'lead' || chosen.kind === 'bizdev') {
+        const when = new Date(`${v.date}T${v.time}:00`)
+        const { error } = await supabase.from('leads').update({
+          follow_up_on: v.date, follow_up_at: when.toISOString(), status: 'scheduled', next_step: packed,
+        }).eq('id', chosen.id)
+        if (error) { notify('האירוע לא נשמר, נסי שוב'); return }
+        void supabase.from('lead_activity').insert({
+          lead_id: chosen.id, kind: 'scheduled', title: v.task.trim(),
+          body: [address && `כתובת: ${address}`, `חברה: ${company.join(', ')}`].filter(Boolean).join('\n'),
+          happened_at: new Date().toISOString(), scheduled_for: when.toISOString(),
+          external_id: `event:${chosen.id}:${when.toISOString()}`,
+        })
+        finishSave(chosen.name, ENTITY_LABEL[chosen.kind])
+        return
+      }
+      if (chosen.kind === 'client') {
+        const c = clients.find((x) => x.id === chosen.id)
+        const regionId = regions.find((r) => r.name === c?.area)?.id ?? 0
+        const ok = await saveTask(null, { clientId: chosen.id, date: v.date, time: v.time, title: packed, regionId, staffId: '', vendorId: '', status: 'planned', checkedIn: '', checkedOut: '', location: address })
+        if (!ok) return
+        finishSave(chosen.name, ENTITY_LABEL.client)
+        return
+      }
+      // Companion / supplier meeting: no client task exists for it, so it is
+      // kept as a dated office item the calendar reads back (see Schedule).
+      const { error } = await supabase.from('admin_todos').insert({
+        title: `אירוע ${ENTITY_LABEL[chosen.kind]}: ${chosen.name} · ${v.time}`,
+        details: [`שעה: ${v.time}`, `תיאור הפגישה: ${v.task.trim()}`, address && `כתובת: ${address}`, `חברה: ${company.join(', ')}`].filter(Boolean).join('\n'),
+        due_on: v.date,
+        link: chosen.kind === 'companion' ? `/admin/staff/${chosen.id}` : `/admin/vendors/${chosen.id}`,
       })
-      const name = leadOptions.find((l) => l.id === leadTarget)?.name ?? ''
-      notify(`האירוע נוסף ליומן: ${name}, ${formatDM(parseISO(v.date))} בשעה ${v.time}`)
-      reload()
-      closeForm()
+      if (error) { notify('האירוע לא נשמר, נסי שוב'); return }
+      finishSave(chosen.name, ENTITY_LABEL[chosen.kind])
       return
     }
+
     const ok = await saveTask(editId, { clientId: v.clientId, date: v.date, time: v.time, title: v.task.trim(), regionId: Number(v.regionId), staffId: v.staffId, vendorId: v.vendorId, status: v.status, checkedIn: v.checkedIn, checkedOut: v.checkedOut, location: v.location.trim() || existing?.location ? v.location : undefined })
     if (!ok) return
     const region = regions.find((r) => r.id === Number(v.regionId))
@@ -142,22 +221,114 @@ function TaskForm({ editId, preset }: { editId: string | null; preset: Record<st
     closeForm()
   }
 
+  if (savedGoogle) {
+    const g = googleLinks(savedGoogle)
+    const downloadIcs = () => {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([g.ics], { type: 'text/calendar' }))
+      a.download = 'family-care-event.ics'
+      a.click()
+      URL.revokeObjectURL(a.href)
+    }
+    return (
+      <Modal title="האירוע נוסף ליומן" onClose={closeForm} footer={<Button onClick={closeForm}>סגירה</Button>}>
+        <div className="stack" style={{ gap: 14 }}>
+          <p style={{ fontSize: 17, lineHeight: 1.6 }}>
+            פגישה עם <strong>{savedGoogle.name}</strong>, {formatDM(parseISO(savedGoogle.date))} בשעה {savedGoogle.time}
+            {savedGoogle.address ? <> · {savedGoogle.address}</> : null}
+            <br />אלון מופיע בפגישה — אפשר להוסיף אותה גם ליומן Google האישי של אלון:
+          </p>
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <a className="btn" href={g.url} target="_blank" rel="noreferrer">הוספה ליומן Google של אלון</a>
+            <Button variant="secondary" onClick={downloadIcs}>הורדת קובץ ICS</Button>
+          </div>
+          <p className="card-meta">הקישור נפתח ביומן Google של החשבון המחובר בדפדפן, ושם מאשרים את ההוספה. משך ברירת מחדל: שעה.</p>
+        </div>
+      </Modal>
+    )
+  }
+
+  if (isEvent) {
+    return (
+      <FormShell title="אירוע חדש" onSubmit={submit} submitLabel="הוספת אירוע">
+        <div className="full card-meta">האירוע יופיע ביומן בצבע הסוג, עם שם וסטטוס בתהליך. לחיצה עליו תפתח את הכרטיס.</div>
+        <TextField label="תאריך" type="date" value={v.date} onChange={(e) => set('date')(e.target.value)} error={err.date} />
+        <TextField label="שעה" type="time" value={v.time} onChange={(e) => set('time')(e.target.value)} error={err.time} hint="השעה האמיתית של הפגישה" />
+        <div className="full"><TextField label="כתובת — איפה נפגשים" value={v.location} onChange={(e) => set('location')(e.target.value)} placeholder="למשל: האומנות 6, נתניה · בבית הלקוחה · בזום · בטלפון" /></div>
+        <div className="full field">
+          <label htmlFor="event-entity-search">עם מי? — בחירה אחת מכל הישויות</label>
+          {chosen && (
+            <div className="row" style={{ gap: 10, alignItems: 'center', border: '1.5px solid #9fc6cc', borderRadius: 12, padding: '10px 14px', background: '#fff', marginBottom: 8 }}>
+              <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: 5, background: chosen.color, flex: 'none' }} />
+              <strong style={{ fontSize: 17 }}>{chosen.name}</strong>
+              <span className="card-meta">{chosen.meta}</span>
+            </div>
+          )}
+          <input id="event-entity-search" className="input" placeholder="🔍 חיפוש שם…" aria-label="חיפוש עם מי" value={query}
+            onFocus={() => setListOpen(true)} onChange={(e) => { setQuery(e.target.value); setListOpen(true) }} />
+          {err.entity && <div className="err" role="alert">{err.entity}</div>}
+          {listOpen && (
+            <div style={{ maxHeight: 340, overflowY: 'auto', border: '1.5px solid #c4d8d8', borderRadius: 12, padding: '10px 14px', background: '#fff', marginTop: 8 }}>
+              {groups.length === 0 && <p className="card-meta">לא נמצא שם כזה.</p>}
+              {groups.map((g) => (
+                <div key={g.group} style={{ marginTop: 10 }}>
+                  <div className="row" style={{ gap: 8, alignItems: 'center', fontWeight: 800, fontSize: 16 }}>
+                    <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: 5, background: g.color, flex: 'none' }} />{g.group}
+                  </div>
+                  {g.subs.map((sg) => (
+                    <div key={sg.sub || g.group}>
+                      {sg.sub && <div style={{ fontWeight: 700, fontSize: 14.5, color: '#345', margin: '8px 24px 2px 0' }}>{sg.sub}</div>}
+                      {sg.items.map((o) => (
+                        <button key={o.value} type="button" aria-pressed={v.entity === o.value}
+                          onClick={() => { set('entity')(o.value); setQuery(''); setListOpen(false) }}
+                          style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'start', background: v.entity === o.value ? '#e6f4f4' : 'none', border: 0, borderBottom: '1px solid #eef2f2', padding: '9px 24px 9px 6px', cursor: 'pointer', font: 'inherit', fontSize: 16.5 }}>
+                          <strong>{o.name}</strong><span className="card-meta">{o.meta}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="full"><TextAreaField label="תיאור הפגישה — מלל חופשי" rows={3} value={v.task} onChange={set('task')} placeholder="למשל: פגישת הכרות, לבחון שיתוף פעולה. להביא ברושור ומחירון." /></div>
+        {err.task && <div className="full err" role="alert">{err.task}</div>}
+        <div className="full field">
+          <span style={{ font: '700 13px var(--font-ui)' }}>חברה — מי מהחברה מגיע? אפשר יותר מאחד</span>
+          <div className="row" style={{ gap: 10, marginTop: 6 }} role="group" aria-label="חברה">
+            {COMPANY.map((name) => {
+              const on = company.includes(name)
+              return (
+                <button key={name} type="button" aria-pressed={on}
+                  onClick={() => setCompany((cur) => (on ? cur.filter((x) => x !== name) : [...cur, name]))}
+                  style={{ flex: 1, minHeight: 54, borderRadius: 12, fontSize: 17, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font-ui)', border: `1.5px solid ${on ? '#0b6e7a' : '#9fc6cc'}`, background: on ? '#0b6e7a' : '#fff', color: on ? '#fff' : 'inherit' }}>
+                  {name}{on ? ' ✓' : ''}
+                </button>
+              )
+            })}
+          </div>
+          {err.company && <div className="err" role="alert">{err.company}</div>}
+          <div className="hint">רק פגישה שאלון מופיע בה תוצע להוספה ליומן Google האישי של אלון.</div>
+        </div>
+      </FormShell>
+    )
+  }
+
   return (
-    <FormShell title={editId ? 'עריכת משימה' : isEvent ? 'אירוע חדש' : 'משימה חדשה'} onSubmit={submit} submitLabel={editId ? 'שמירה' : isEvent ? 'הוספת אירוע' : 'הוספת משימה'}>
+    <FormShell title={editId ? 'עריכת משימה' : 'משימה חדשה'} onSubmit={submit} submitLabel={editId ? 'שמירה' : 'הוספת משימה'}>
       <TextField label="תאריך" type="date" value={v.date} onChange={(e) => set('date')(e.target.value)} error={err.date} hint="ברירת המחדל: היום" />
       <TextField label="שעה" type="time" value={v.time} onChange={(e) => set('time')(e.target.value)} error={err.time} hint={editId ? undefined : 'השעה האמיתית של הפגישה'} />
       <div className="full"><TextField label="איפה הפגישה" value={v.location} onChange={(e) => set('location')(e.target.value)} placeholder="בבית" hint="אם לא כותבים, הפגישה בבית הלקוח/ה" /></div>
-      <div className="full"><SelectField label="לקוח/ה" value={v.clientId} onChange={(id) => { pickClient(id); if (id) setV((s) => ({ ...s, leadId: '', bizId: '' })) }} options={clients.map((c) => ({ value: c.id, label: c.name }))} placeholder="בחרי לקוח/ה" error={err.clientId} /></div>
-      <div className="full"><TextField label={isEvent ? 'מה האירוע' : 'משימה'} value={v.task} onChange={(e) => set('task')(e.target.value)} error={err.task} placeholder="למשל: ליווי לרופא + מרשמים" /></div>
+      <div className="full"><SelectField label="לקוח/ה" value={v.clientId} onChange={pickClient} options={clients.map((c) => ({ value: c.id, label: c.name }))} placeholder="בחרי לקוח/ה" error={err.clientId} /></div>
+      <div className="full"><TextField label="משימה" value={v.task} onChange={(e) => set('task')(e.target.value)} error={err.task} placeholder="למשל: ליווי לרופא + מרשמים" /></div>
       <SelectField label="מלווה/ת" value={v.staffId} onChange={set('staffId')} options={assignable.map((s) => ({ value: s.id, label: s.name }))} placeholder="ללא מלווה/ת" />
       <SelectField label="ספק" value={v.vendorId} onChange={set('vendorId')} options={vendorOptions} placeholder="ללא ספק" />
-      {isEvent && <SelectField label="ליד" value={v.leadId} onChange={(id) => setV((s) => ({ ...s, leadId: id, bizId: id ? '' : s.bizId, clientId: id ? '' : s.clientId }))} options={leadOptions.filter((l) => l.kind !== 'partner').map((l) => ({ value: l.id, label: l.name }))} placeholder="ללא ליד" />}
-      {isEvent && <SelectField label="פיתוח עסקי" value={v.bizId} onChange={(id) => setV((s) => ({ ...s, bizId: id, leadId: id ? '' : s.leadId, clientId: id ? '' : s.clientId }))} options={leadOptions.filter((l) => l.kind === 'partner').map((l) => ({ value: l.id, label: l.name }))} placeholder="ללא פיתוח עסקי" />}
-      {!leadTarget && <SelectField label="אזור" value={v.regionId} onChange={set('regionId')} options={regions.map((r) => ({ value: String(r.id), label: r.name }))} placeholder="בחרי אזור" error={err.regionId} />}
+      <SelectField label="אזור" value={v.regionId} onChange={set('regionId')} options={regions.map((r) => ({ value: String(r.id), label: r.name }))} placeholder="בחרי אזור" error={err.regionId} />
       {editId && <SelectField label="סטטוס" value={v.status} onChange={set('status')} options={TASK_STATUSES} />}
       {editId && <TextField label="שעת כניסה בפועל" type="time" value={v.checkedIn} onChange={(e) => set('checkedIn')(e.target.value)} error={err.checkedIn} hint="לתיקון ידני אם המלווה/ת לא דיווח/ה" />}
       {editId && <TextField label="שעת יציאה בפועל" type="time" value={v.checkedOut} onChange={(e) => set('checkedOut')(e.target.value)} error={err.checkedOut} />}
-      {!leadTarget && !v.staffId && !v.vendorId && <div className="full notice">בלי מלווה/ת או ספק האירוע יופיע כ"ללא שיבוץ" ויחכה לשיבוץ.</div>}
+      {!v.staffId && !v.vendorId && <div className="full notice">בלי מלווה/ת או ספק האירוע יופיע כ"ללא שיבוץ" ויחכה לשיבוץ.</div>}
     </FormShell>
   )
 }
