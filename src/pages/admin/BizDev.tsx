@@ -596,12 +596,14 @@ function DateStage({ f, onChange }: { f: Fields; onChange: (f: Fields) => void }
  *  they come from. Value lives in the existing org_type field; empty /
  *  מפנה / אחר shows לא ידוע (never guessed from the name). Click to edit:
  *  pick a discipline or free text, saves at once. */
-const DISCIPLINES = ['עו״ד', 'עו״ס', 'גרונטולוג/ית', 'יועץ/ת גיל שלישי', 'רופא/ה', 'Family Office', 'ביטוח־פנסיה', 'דיור מוגן', 'קהילה ומועדונים', 'מעסיקים וארגונים', 'לא ידוע']
+const DISCIPLINES = ['עו״ד', 'עובד סוציאלי', 'גרונטולוג/ית', 'יועץ/ת גיל שלישי', 'רופא/ה', 'Family Office', 'ביטוח־פנסיה', 'דיור מוגן', 'קהילה ומועדונים', 'מעסיקים וארגונים', 'לא ידוע']
 const DISC_FROM_ORG: Record<string, string> = {
   'עורכי דין': 'עו״ד', 'רופאים': 'רופא/ה', 'יועצי גיל שלישי': 'יועץ/ת גיל שלישי',
   'משרדי משפחות / נאמנות': 'Family Office', 'פמילי אופיס': 'Family Office',
   'ביטוח': 'ביטוח־פנסיה', 'בתי אבות / דיור מוגן': 'דיור מוגן', 'דיור מוגן': 'דיור מוגן',
   'קהילה ומועדונים': 'קהילה ומועדונים', 'קהילה': 'קהילה ומועדונים', 'קאנטרי': 'קהילה ומועדונים',
+  'עו״ס': 'עובד סוציאלי', 'עו"ס': 'עובד סוציאלי', 'עובדים סוציאליים': 'עובד סוציאלי',
+  'עובדת סוציאלית': 'עובד סוציאלי', 'עו״ס וגרונטולוגים': 'עובד סוציאלי', 'עו"ס וגרונטולוגים': 'עובד סוציאלי',
   'עירייה': 'קהילה ומועדונים', 'מעסיקים וארגונים': 'מעסיקים וארגונים', 'מעסיק': 'מעסיקים וארגונים',
 }
 const disciplineOf = (org: string) => {
@@ -610,7 +612,7 @@ const disciplineOf = (org: string) => {
   return DISC_FROM_ORG[t] ?? t
 }
 const DISC_CLASS: Record<string, string> = {
-  'עו״ד': 'disc-law', 'עו״ס': 'disc-social', 'גרונטולוג/ית': 'disc-social',
+  'עו״ד': 'disc-law', 'עובד סוציאלי': 'disc-social', 'עו״ס': 'disc-social', 'גרונטולוג/ית': 'disc-social',
   'יועץ/ת גיל שלישי': 'disc-advice', 'רופא/ה': 'disc-health', 'Family Office': 'disc-fo',
   'ביטוח־פנסיה': 'disc-ins', 'דיור מוגן': 'disc-home', 'קהילה ומועדונים': 'disc-community',
   'מעסיקים וארגונים': 'disc-org', 'לא ידוע': 'disc-unknown',
