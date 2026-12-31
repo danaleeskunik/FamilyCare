@@ -687,7 +687,6 @@ function BizCard({ row, family, acts, activityMissing, open, onToggle, onSave, o
   return (
     <article id={`lead-${row.id}`} className={`lead lead-card compact-card biz-compact ${f.status} tone-${tone}`}>
       <div className="lead-card-head biz-card-head">
-        <span className={`lead-badge ${f.status}`}>{statusLabel(f.status)}</span>
         <strong className="lead-name">{f.name}</strong>
         <DisciplineCube org={f.org_type} name={f.name} onPick={(v) => { const next = { ...f, org_type: v }; setF(next); void save(next) }} />
         <OwnerChip owner={f.owner} name={f.name} onCycle={() => { const o = nextOwner(f.owner); setF({ ...f, owner: o }); onSetOwner(row.id, o) }} />
