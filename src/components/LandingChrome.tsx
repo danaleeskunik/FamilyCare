@@ -29,6 +29,8 @@ const PATHS = {
   x: 'M6 6l12 12M18 6L6 18',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
   fc: 'M5 21V9l7 7 7-7v12M8.5 3.5h.01M15.5 3.5h.01',
+  facebook: 'M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V9H6v3.5h3V21h3.5v-8.5h3l.5-3.5h-3.5V6.8c0-.5.4-.8.9-.8H15z',
+  instagram: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM17.2 6.8h.01',
   pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
 } as const
 export type IconName = keyof typeof PATHS
@@ -130,6 +132,8 @@ export function LpFooter({ onPolicy }: { onPolicy?: boolean }) {
         <div className="lp-foot-contact">
           <ContactBtn href={waHref} icon="chat" variant="ghost" where="footer">WhatsApp</ContactBtn>
           <ContactBtn href={mailHref} icon="mail" variant="ghost" where="footer">{CONTACT.email || 'מייל'}</ContactBtn>
+          <ContactBtn href="https://www.facebook.com/profile.php?id=61581534972644" icon="facebook" variant="ghost" where="footer-facebook">Facebook</ContactBtn>
+          <ContactBtn href="https://www.instagram.com/myfamilycareclub/" icon="instagram" variant="ghost" where="footer-instagram">Instagram</ContactBtn>
           {telHref && <ContactBtn href={telHref} icon="call" variant="ghost" where="footer"><span dir="ltr">{CONTACT.phone}</span></ContactBtn>}
         </div>
         <small>© {new Date().getFullYear()} טיפוח המשפחה שלי בע"מ (My Family Care Services Ltd), ח.פ. 516868817. כל הזכויות שמורות.</small>
